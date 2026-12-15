@@ -14,33 +14,51 @@ private final class HistoryWindow: NSPanel {
     private var preferences: PreferencesWindowController!
     private var localMonitor: Any?
     private var observation: AnyCancellable?
-    public init(model: ClipModel) { self.model = model; super.init() }
+    private let currentEvent: () -> NSEvent?
+    package var statusButton: NSStatusBarButton? { statusItem?.button }
+    public convenience init(model: ClipModel) {
+        self.init(model: model, currentEvent: { NSApp.currentEvent })
+    }
+    package init(model: ClipModel, currentEvent: @escaping () -> NSEvent?) {
+        self.model = model
+        self.currentEvent = currentEvent
+        super.init()
+    }
     public func start(showImmediately: Bool = false) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: "ClipCopy")
+            button.toolTip = "ClipCopy · Option-click (⌥) to search clippings"
             button.target = self; button.action = #selector(statusClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        popup = HistoryWindow(contentRect: NSRect(x: 0,y: 0,width: 600,height: 325), styleMask: [.borderless], backing: .buffered, defer: false)
+        popup = HistoryWindow(contentRect: NSRect(x: 0,y: 0,width: 600,height: 325), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         popup.isReleasedWhenClosed = false; popup.delegate = self
         popup.level = .popUpMenu; popup.hasShadow = true
         panel = HistoryPanelView(model: model) { [weak self] in self?.popup.close() }
         popup.contentView = panel
         preferences = PreferencesWindowController(model: model)
+        observation = model.$locked.sink { [weak self] locked in
+            guard locked, let self else { return }
+            self.statusItem.menu?.cancelTracking()
+            self.popup.orderOut(nil)
+            self.preferences.window?.orderOut(nil)
+        }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.popup.isKeyWindow else { return event }
             if event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command),
-               let chars = event.charactersIgnoringModifiers, let number = Int(chars), (1...9).contains(number), self.model.visible.count >= number {
-                self.model.selectedID = self.model.visible[number - 1].id
-                self.panel.activateSelection(); return nil
-            }
+               let chars = event.charactersIgnoringModifiers, let number = Int(chars), (1...9).contains(number),
+               self.panel.activateRow(number - 1) { return nil }
             return event
         }
         if showImmediately { showHistory() }
     }
     @objc private func statusClicked() {
-        showMenu()
+        if let event = currentEvent(), event.type == .leftMouseUp, event.modifierFlags.contains(.option) {
+            showHistory()
+        } else {
+            showMenu()
+        }
     }
     public func showHistory() {
         if model.locked {
@@ -48,14 +66,19 @@ private final class HistoryWindow: NSPanel {
             if model.locked { showFailure(); return }
         }
         model.query = ""; model.selectedID = nil; panel.reload()
-        if let button = statusItem.button, let statusWindow = button.window {
+        if panel.table.numberOfRows > 0 { panel.table.scrollRowToVisible(0) }
+        if let button = statusButton, let statusWindow = button.window,
+           let visible = (statusWindow.screen ?? NSScreen.main)?.visibleFrame {
             let anchor = statusWindow.convertToScreen(button.convert(button.bounds, to: nil))
-            let visible = statusWindow.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
             let x = min(max(anchor.midX - 300, visible.minX), visible.maxX - 600)
             popup.setFrameOrigin(NSPoint(x: x, y: anchor.minY - 325))
         } else { popup.center() }
-        NSApp.activate(ignoringOtherApps: true)
         popup.makeKeyAndOrderFront(nil); popup.makeFirstResponder(panel.searchField)
+    }
+    public func windowWillClose(_ notification: Notification) {
+        model.query = ""
+        model.selectedID = nil
+        panel.searchField.stringValue = ""
     }
     public func windowDidResignKey(_ notification: Notification) { if popup.isVisible { popup.close() } }
     public func makeHistoryMenu() -> NSMenu {

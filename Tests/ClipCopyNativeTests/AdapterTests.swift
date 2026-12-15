@@ -5,6 +5,24 @@ import ClipCopyUI
 import ClipCopyNative
 
 @MainActor final class AdapterTests: LocalTestCase {
+    func testOverlappingSessionHolds() {
+        var protection = SessionProtection()
+        expectFalse(protection.release(.sleep))
+        protection.suspend(.screen)
+        protection.suspend(.screen)
+        protection.suspend(.sleep)
+        protection.suspend(.session)
+        expectFalse(protection.release(.sleep))
+        expectFalse(protection.release(.session))
+        expectTrue(protection.isBlocked)
+        expectTrue(protection.release(.screen))
+        expectFalse(protection.isBlocked)
+        expectFalse(protection.release(.screen))
+        protection.suspend(.sleep)
+        protection.suspend(.screen)
+        expectFalse(protection.release(.screen))
+        expectTrue(protection.release(.sleep))
+    }
     func testKeyboardSelectionMovesWithinFilteredResultsAndStopsAtEdges() {
         let model = ClipModel.demo()
         model.selectedID = nil

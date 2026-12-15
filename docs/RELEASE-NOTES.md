@@ -1,14 +1,11 @@
-# ClipCopy 0.1.1 beta
+# ClipCopy 0.1.2 beta
 
-Developer ID signed by Reto Stuber Global Headquarters LLC and notarized by Apple. The notarization ticket is stapled to the app. Strict signature verification, ticket validation and Gatekeeper assessment passed on the final packaged app.
+Option-click the paperclip to search all saved text, even beyond your menu display limit. Results show the day, date and time of the most recent copy. Press Return to copy and Cmd+V to paste. A regular click still opens the native menu.
 
-- Same clipboard, encrypted storage and menu behavior as 0.1.0; no history migration or new features.
-- Apple Silicon arm64, macOS 15.4 or newer.
-- Manual updates. Quit ClipCopy before replacing the app bundle. macOS may request confirmation or clipboard/Keychain access after replacement.
-- No Intel build, automatic updates, global hotkey, images, files or cloud sync.
+- Keeps the selected clipping stable if new text arrives before deletion.
+- Keeps history locked while any reported session lock remains active and restores recording after a successful retry if previously enabled.
+- Apple Silicon, macOS 15.4 or later. Developer ID signed and notarized by Apple.
 
-Download `ClipCopy-0.1.1-arm64.zip` and compare it with `SHA256SUMS-0.1.1.txt` from the same GitHub release. The old v0.1.0 prerelease remains available as a rollback package and is ad-hoc signed, not notarized.
+Quit ClipCopy and replace the app. Keep the previous app until you confirm access to your history. macOS may ask for Keychain and clipboard access again. No archive migration is required. Version 0.1.1 remains available for rollback.
 
-See README and PRIVACY for encryption-key and capture-filter limitations. Publicly viewable source; no usage license granted.
-
-SHA-256: `661c8722d5c51e72a9c43805ec26768885b914184b94b9587e0f40967cecd0a2`
+SHA-256 for ClipCopy-0.1.2-arm64.zip is `48bb0f84e9e7fe6b0d78be26eee5a51ebb6f8db305d9ce2cf074703994f36e9f`.

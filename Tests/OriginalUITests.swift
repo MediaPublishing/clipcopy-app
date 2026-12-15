@@ -1,5 +1,6 @@
 import AppKit
 import ClipCopyUI
+import ClipCopyCore
 
 @MainActor final class OriginalUITests {
     func testNativeMenuCopiesThroughItsActionAndKeepsOriginalOrder() {
@@ -31,6 +32,50 @@ import ClipCopyUI
         expectTrue(copied)
         expectEqual(model.testBuffer, "Grüße aus dem Testlabor\nZweite Zeile")
     }
+    func testOptionClickSearchesBeyondMenuLimitAndCopiesLastCapture() {
+        let captured = Date(timeIntervalSince1970: 1_790_000_000)
+        let old = ClipEntry(text: "Grüße\nZweite Zeile", createdAt: captured.addingTimeInterval(-86400), lastCapturedAt: captured)
+        let model = ClipModel(isDemo: true, history: History(entries: [ClipEntry(text: "Neu"), old],
+                                                            settings: ClipSettings(displayLimit: 1)))
+        let controller = MenuBarController(model: model) {
+            NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: .option, timestamp: 1,
+                               windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 0)
+        }
+        controller.start()
+        let button = controller.statusButton!
+        expectTrue(button.toolTip?.contains("⌥") == true)
+        expectEqual(model.visible.count, 1)
+        expectTrue(NSApp.sendAction(button.action!, to: button.target, from: button))
+        guard let view = NSApp.windows.filter({ $0.isVisible }).compactMap({ $0.contentView as? HistoryPanelView }).first
+        else { fatalError("Option-click should open the search panel") }
+        let enter = #selector(NSResponder.insertNewline(_:))
+        view.searchField.stringValue = "no match"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(view.table.numberOfRows, 0)
+        expectTrue(view.control(view.searchField, textView: NSTextView(), doCommandBy: enter))
+        expectEqual(model.testBuffer, "")
+        expectTrue(view.window?.isVisible == true)
+        view.searchField.stringValue = "GRUSSE"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(view.table.numberOfRows, 1)
+        expectEqual(model.selectedID, old.id)
+        let row = view.tableView(view.table, viewFor: view.table.tableColumns.first, row: 0)!
+        let shortcut = row.subviews.compactMap { $0 as? NSTextField }.first { $0.stringValue == "1" }!
+        expectTrue(shortcut.frame.maxX <= row.bounds.maxX - 8)
+        let timestamp = captured.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().hour().minute())
+        expectTrue(row.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue == timestamp })
+        expectTrue(view.control(view.searchField, textView: NSTextView(), doCommandBy: enter))
+        expectEqual(model.testBuffer, old.text)
+        expectFalse(view.window?.isVisible == true)
+        expectEqual(model.query, "")
+        expectEqual(controller.makeHistoryMenu().items[2].title, "Neu")
+        expectTrue(NSApp.sendAction(button.action!, to: button.target, from: button))
+        expectEqual(view.searchField.stringValue, "")
+        model.protect()
+        expectFalse(view.window?.isVisible == true)
+        view.activateSelection()
+        expectEqual(model.testBuffer, "")
+    }
     func testNativeMenuEmptyAndTruncation() {
         let model = ClipModel.demo(); model.clearHistory()
         let menu = MenuBarController(model: model).makeHistoryMenu()
@@ -39,6 +84,22 @@ import ClipCopyUI
         expectFalse(menu.items.contains { $0.title == "Clear Clippings" })
         expectEqual(MenuBarController.menuTitle(String(repeating: "a",count: 41)), String(repeating: "a",count: 40) + "...")
         expectEqual(MenuBarController.menuTitle("first\nsecond"), "first")
+    }
+    func testDeleteUsesDisplayedIdentityDuringNewCapture() {
+        let model = ClipModel.demo()
+        model.confirmBeforeDeleting = false
+        let preferences = PreferencesWindowController(model: model)
+        preferences.selectPane("Clips Management")
+        let views = preferences.window!.contentView!.subviews
+        let table = (views.compactMap { $0 as? NSScrollView }.first!.documentView as! NSTableView)
+        let button = views.compactMap { $0 as? NSButton }.first { $0.title == "Delete" }!
+        table.reloadData()
+        let selected = model.history.entries[1].id
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        model.history.ingest(ClipEntry(text: "New synthetic row"))
+        let expected = model.history.entries.filter { $0.id != selected }
+        expectTrue(NSApp.sendAction(button.action!, to: button.target, from: button))
+        expectEqual(model.history.entries, expected)
     }
     func testPreferencesLoadAndDeleteKeepBackendSafety() {
         let model = ClipModel.demo()

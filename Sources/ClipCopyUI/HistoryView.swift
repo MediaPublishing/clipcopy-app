@@ -26,6 +26,7 @@ public struct HistoryView: NSViewRepresentable {
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 325))
         wantsLayer = true; layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         searchField.font = .systemFont(ofSize: 32)
+        searchField.placeholderString = "Search all clippings"
         searchField.delegate = self
         searchField.setAccessibilityLabel("Search clippings")
         addSubview(searchField)
@@ -38,7 +39,7 @@ public struct HistoryView: NSViewRepresentable {
         table.setAccessibilityLabel("Clippings list")
         scrollView.borderType = .bezelBorder; scrollView.hasVerticalScroller = true
         scrollView.documentView = table; addSubview(scrollView)
-        observation = model.objectWillChange.sink { [weak self] in
+        observation = model.$history.combineLatest(model.$locked).sink { [weak self] _, _ in
             DispatchQueue.main.async { self?.reload() }
         }
         reload()
@@ -48,9 +49,11 @@ public struct HistoryView: NSViewRepresentable {
         super.viewDidChangeEffectiveAppearance()
         layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
     }
-    public func reload() {
+    public func reload() { reload(selectFirst: false) }
+    private func reload(selectFirst: Bool) {
         loading = true
         entries = model.visible
+        if selectFirst { model.selectedID = entries.first?.id }
         if searchField.stringValue != model.query { searchField.stringValue = model.query }
         table.reloadData()
         if let id = model.selectedID, let index = entries.firstIndex(where: { $0.id == id }) {
@@ -70,8 +73,7 @@ public struct HistoryView: NSViewRepresentable {
     }
     public func controlTextDidChange(_ obj: Notification) {
         model.query = searchField.stringValue
-        model.selectedID = model.visible.first?.id
-        reload()
+        reload(selectFirst: true)
     }
     public func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         switch commandSelector {
@@ -82,8 +84,15 @@ public struct HistoryView: NSViewRepresentable {
         default: return false
         }
     }
-    @objc private func clicked() { guard table.clickedRow >= 0 else { return }; model.selectedID = entries[table.clickedRow].id; activateSelection() }
+    @objc private func clicked() { _ = activateRow(table.clickedRow) }
+    func activateRow(_ row: Int) -> Bool {
+        guard entries.indices.contains(row), !model.locked else { return false }
+        model.selectedID = entries[row].id
+        activateSelection()
+        return true
+    }
     public func activateSelection() {
+        guard !model.locked, !entries.isEmpty else { return }
         if model.selectedID == nil { model.selectedID = entries.first?.id }
         if model.copySelected() { onSelected() }
     }
@@ -101,20 +110,20 @@ public struct HistoryView: NSViewRepresentable {
         title.frame = NSRect(x: 41, y: 14, width: 448, height: 33)
         title.font = .systemFont(ofSize: 21); title.lineBreakMode = .byTruncatingTail
         title.autoresizingMask = [.width]; addSubview(title); textField = title
-        let formatter = RelativeDateTimeFormatter(); formatter.unitsStyle = .full; formatter.locale = Locale(identifier: "en_US")
+        let timestamp = entry.lastCapturedAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().hour().minute())
         let source = entry.sourceName ?? ""
-        let subtitle = NSTextField(labelWithString: "Added \(formatter.localizedString(for: entry.createdAt, relativeTo: Date()))" + (source.isEmpty ? "" : " via \(source)"))
+        let subtitle = NSTextField(labelWithString: source.isEmpty ? timestamp : "\(timestamp) · \(source)")
         subtitle.frame = NSRect(x: 41, y: 3, width: 448, height: 15)
         subtitle.font = .systemFont(ofSize: 12); subtitle.textColor = .secondaryLabelColor
         subtitle.lineBreakMode = .byTruncatingTail; subtitle.autoresizingMask = [.width]; addSubview(subtitle)
         let image = NSImageView(frame: NSRect(x: 0, y: 0, width: 35, height: 50))
         if let sourceID = entry.sourceID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: sourceID) {
             image.image = NSWorkspace.shared.icon(forFile: url.path)
-        } else { image.image = NSImage(named: NSImage.applicationIconName) }
+        } else { image.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil) }
         image.imageScaling = .scaleProportionallyDown; addSubview(image)
         let shortcut = NSTextField(labelWithString: index < 9 ? String(index + 1) : "")
-        shortcut.frame = NSRect(x: 495, y: 6, width: 51, height: 39)
-        shortcut.font = .systemFont(ofSize: 26); shortcut.alignment = .right
+        shortcut.frame = NSRect(x: 489, y: 6, width: 46, height: 39)
+        shortcut.font = .systemFont(ofSize: 26); shortcut.alignment = .center
         shortcut.autoresizingMask = [.minXMargin]; addSubview(shortcut)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

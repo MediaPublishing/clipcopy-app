@@ -166,6 +166,11 @@ public struct SettingsView: NSViewRepresentable {
 @MainActor private final class ClippingsPreferencesView: PreferencesPaneView, NSTableViewDataSource, NSTableViewDelegate {
     private let model: ClipModel
     private let table = NSTableView()
+    // Selection indexes belong to the displayed snapshot, even during a capture.
+    private var displayed: [ClipEntry] = []
+    private var selectedIDs: Set<UUID> {
+        Set(table.selectedRowIndexes.compactMap { displayed.indices.contains($0) ? displayed[$0].id : nil })
+    }
     private let confirm = NSButton(checkboxWithTitle: "Confirm before deleting", target: nil, action: nil)
     private var observation: AnyCancellable?
     init(model: ClipModel) {
@@ -178,25 +183,33 @@ public struct SettingsView: NSViewRepresentable {
         let delete = NSButton(title: "Delete", target: self, action: #selector(deleteSelected)); delete.bezelStyle = .rounded
         delete.frame = NSRect(x: 20,y: 15,width: 80,height: 30); addSubview(delete)
         confirm.frame = NSRect(x: 110,y: 20,width: 290,height: 20); confirm.state = model.confirmBeforeDeleting ? .on : .off; confirm.target = self; confirm.action = #selector(changeConfirmation); addSubview(confirm)
-        observation = model.objectWillChange.sink { [weak self] in DispatchQueue.main.async { self?.table.reloadData() } }
+        observation = model.$history.combineLatest(model.$locked).sink { [weak self] history, locked in
+            guard let self else { return }
+            let selected = self.selectedIDs
+            self.displayed = locked ? [] : history.entries
+            self.table.reloadData()
+            let rows = self.displayed.indices.filter { selected.contains(self.displayed[$0].id) }
+            self.table.selectRowIndexes(IndexSet(rows), byExtendingSelection: false)
+        }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    func numberOfRows(in tableView: NSTableView) -> Int { model.locked ? 0 : model.history.entries.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { displayed.count }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let label = NSTextField(labelWithString: model.history.entries[row].text.replacingOccurrences(of: "\n", with: " "))
+        guard displayed.indices.contains(row) else { return nil }
+        let label = NSTextField(labelWithString: displayed[row].text.replacingOccurrences(of: "\n", with: " "))
         label.lineBreakMode = .byTruncatingTail; return label
     }
     @objc private func changeConfirmation() { model.confirmBeforeDeleting = confirm.state == .on }
     @objc private func deleteSelected() {
-        let selected = table.selectedRowIndexes.compactMap { model.history.entries.indices.contains($0) ? model.history.entries[$0].id : nil }
-        guard !selected.isEmpty else { return }
+        let selected = selectedIDs
+        guard !model.locked, !selected.isEmpty else { return }
         if confirm.state == .on {
             let alert = NSAlert(); alert.messageText = "Delete Selected Clippings"
             alert.informativeText = selected.count == 1 ? "Are you sure you want to delete the selected clipping? This action cannot be undone." : "Are you sure you want to delete \(selected.count) selected clippings? This action cannot be undone."
             alert.addButton(withTitle: "Delete"); alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        model.deleteEntries(ids: Set(selected))
+        model.deleteEntries(ids: selected)
     }
 }
 

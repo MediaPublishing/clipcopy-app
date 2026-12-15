@@ -45,6 +45,7 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         try storage.testDeletedCiphertextIsNotAcceptedAsCompleteHistory()
         try storage.tearDown()
         let adapter = AdapterTests()
+        adapter.testOverlappingSessionHolds()
         adapter.testKeyboardSelectionMovesWithinFilteredResultsAndStopsAtEdges()
         adapter.testAlternativePlainTextRepresentationIsCaptured()
         adapter.testInvalidDisplayLimitKeepsConfirmedSettings()
@@ -54,8 +55,10 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         let ui = OriginalUITests()
         ui.testNativeMenuCopiesThroughItsActionAndKeepsOriginalOrder()
         ui.testNativeSearchReturnAndGeometry()
+        ui.testOptionClickSearchesBeyondMenuLimitAndCopiesLastCapture()
         ui.testNativeMenuEmptyAndTruncation()
+        ui.testDeleteUsesDisplayedIdentityDuringNewCapture()
         ui.testPreferencesLoadAndDeleteKeepBackendSafety()
-        print("{\"passedTests\":24,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
+        print("{\"passedTests\":27,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
     }
 }

@@ -7,6 +7,18 @@ import ClipCopyCore
 import ClipCopyUI
 import ClipCopyStorage
 
+// Each notification pair releases only its own reason for suspending access.
+package struct SessionProtection {
+    package enum Reason: Sendable { case screen, session, sleep }
+    private var reasons = Set<Reason>()
+    package init() {}
+    package var isBlocked: Bool { !reasons.isEmpty }
+    package mutating func suspend(_ reason: Reason) { reasons.insert(reason) }
+    package mutating func release(_ reason: Reason) -> Bool {
+        reasons.remove(reason) != nil && reasons.isEmpty
+    }
+}
+
 @MainActor public final class Controller: ObservableObject {
     public let model: ClipModel
     private var store: EncryptedStore?
@@ -15,7 +27,9 @@ import ClipCopyStorage
     private var board: PasteboardAdapter?
     private var generation = 0
     private var observers: [NSObjectProtocol] = []
-    private var wasRecording = false
+    private var protection = SessionProtection()
+    // A failed first open should still honor the saved preference on retry.
+    private var resumeAfterOpen = true
     public static var dataDirectory: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/ClipCopy", isDirectory: true) }
     public init() {
         model = ClipModel(isDemo: false)
@@ -34,10 +48,11 @@ import ClipCopyStorage
             return PasteboardAdapter(board: .general).write(text)
         }
         model.recordingChange = { [weak self] enabled in self?.setRecording(enabled, requestAccess: enabled) }
-        model.retryOpen = { [weak self] in self?.open(interactiveKeyAccess: true) }
+        model.retryOpen = { [weak self] in self?.reopenIfAllowed(interactive: true) }
         model.requestClipboardAccess = { [weak self] in self?.requestClipboardPermission() }
     }
     public func open(interactiveKeyAccess: Bool = false) {
+        guard !protection.isBlocked else { return }
         umask(0o077)
         do {
             let dir = Self.dataDirectory
@@ -128,15 +143,24 @@ import ClipCopyStorage
         if persist(candidate) { model.history = candidate }
     }
     public func observeSession() {
-        for name in ["com.apple.screenIsLocked"] {
-            observers.append(DistributedNotificationCenter.default().addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.lock() } })
-        }
-        observers.append(DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.unlock() } })
-        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.willSleepNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.lock() } })
-        }
-        for name in [NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.didWakeNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.unlock() } })
+        let screen = DistributedNotificationCenter.default()
+        observers.append(screen.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lock(.screen) }
+        })
+        observers.append(screen.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.unlock(.screen) }
+        })
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (start, end, reason) in [
+            (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, SessionProtection.Reason.session),
+            (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, .sleep)
+        ] {
+            observers.append(workspace.addObserver(forName: start, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lock(reason) }
+            })
+            observers.append(workspace.addObserver(forName: end, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.unlock(reason) }
+            })
         }
     }
     private func stopRecorder() { timer?.invalidate(); timer = nil; board = nil; model.paused = true }
@@ -154,12 +178,23 @@ import ClipCopyStorage
         alert.runModal()
     }
     public func resumeSavedRecording() { if model.history.settings.recordingEnabled { setRecording(true) } }
-    public func lock() {
+    public func lock() { lock(.screen) }
+    public func unlock() { unlock(.screen) }
+    private func lock(_ reason: SessionProtection.Reason) {
+        protection.suspend(reason)
         guard !model.locked else { return }
-        wasRecording = !model.paused; stopRecorder(); model.protect(); store = nil
+        resumeAfterOpen = !model.paused
+        stopRecorder()
+        model.protect()
+        store = nil
     }
-    public func unlock() {
-        guard model.locked else { return }
-        let resume = wasRecording; wasRecording = false; open(); if resume { setRecording(true) }
+    private func unlock(_ reason: SessionProtection.Reason) {
+        guard protection.release(reason) else { return }
+        reopenIfAllowed(interactive: false)
+    }
+    private func reopenIfAllowed(interactive: Bool) {
+        guard model.locked, !protection.isBlocked else { return }
+        open(interactiveKeyAccess: interactive)
+        if !model.locked && resumeAfterOpen { resumeSavedRecording() }
     }
 }

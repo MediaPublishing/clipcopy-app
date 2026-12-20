@@ -32,6 +32,10 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         core.testIngestDeduplicatesUTF8AndKeepsNewestAtFront()
         core.testImportKeepsDuplicatesButCapsStoreLimitAndOldest()
         core.testVisibleEntriesPrefixAndSearch()
+        core.testSearchByAppNameBundleAndTextBeyondMenu()
+        core.testSearchLiteralPrefixesAndIncompleteAppFilters()
+        core.testSourceSearchTracksTheLatestCaptureWithoutChangingIdentity()
+        core.testPaddedIgnoredSourcesAreRejectedBeforeReading()
         try core.testSettingsValidationAndUpdateLimit()
         core.testMutationsAndLookup()
         core.testCapturePolicyRejectsWithoutCallingReader()
@@ -57,8 +61,9 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         ui.testNativeSearchReturnAndGeometry()
         ui.testOptionClickSearchesBeyondMenuLimitAndCopiesLastCapture()
         ui.testNativeMenuEmptyAndTruncation()
+        ui.testSearchMenuAndSourceSelectionPreserveOriginalText()
         ui.testDeleteUsesDisplayedIdentityDuringNewCapture()
         ui.testPreferencesLoadAndDeleteKeepBackendSafety()
-        print("{\"passedTests\":27,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
+        print("{\"passedTests\":32,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
     }
 }

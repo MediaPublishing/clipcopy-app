@@ -11,7 +11,7 @@ binary_path="$(swift build --sdk "$sdk" -c "$configuration" --show-bin-path)"
 python3 - "$binary_path" <<'PY'
 from pathlib import Path
 import sys, plistlib, shutil, subprocess, os, tempfile, re
-version=os.environ.get('CLIPCOPY_VERSION','0.1.2')
+version=os.environ.get('CLIPCOPY_VERSION','0.1.3')
 if not re.fullmatch(r'\d+\.\d+\.\d+',version):
     raise SystemExit('CLIPCOPY_VERSION must be a three-part numeric version.')
 for product,identifier in [('ClipCopy','com.mediapublishing.ClipCopy'),('ClipCopyDemo','com.mediapublishing.ClipCopyDemo')]:

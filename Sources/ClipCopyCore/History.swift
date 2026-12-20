@@ -71,6 +71,55 @@ public struct History: Sendable {
 
     public func visibleEntries(query: String) -> [ClipEntry] {
         if query.isEmpty { return Array(entries.prefix(settings.displayLimit)) }
-        return entries.filter { $0.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "de_DE")) != nil }
+        let search = ClipSearch(query)
+        return entries.filter(search.matches)
+    }
+}
+
+/// Parse the optional app filter once. Ordinary queries remain literal phrases.
+private struct ClipSearch {
+    private static let locale = Locale(identifier: "de_DE")
+    private let app: String?
+    private let phrase: String
+
+    init(_ query: String) {
+        if query.prefix(5).lowercased() == "text:", query.count > 5 {
+            app = nil
+            phrase = String(query.dropFirst(5))
+            return
+        }
+        if query.prefix(4).lowercased() == "app:",
+           let filter = Self.parseFilter(query.dropFirst(4)) {
+            app = filter.app
+            phrase = filter.phrase
+            return
+        }
+        app = nil
+        phrase = query
+    }
+
+    private static func parseFilter(_ value: Substring) -> (app: String, phrase: String)? {
+        let name: Substring
+        let remainder: Substring
+        if value.first == "\"" {
+            let quoted = value.dropFirst()
+            guard let end = quoted.firstIndex(of: "\"") else { return nil }
+            name = quoted[..<end]
+            remainder = quoted[quoted.index(after: end)...]
+            guard remainder.isEmpty || remainder.first?.isWhitespace == true else { return nil }
+        } else {
+            name = value.prefix { !$0.isWhitespace }
+            remainder = value[name.endIndex...]
+        }
+        guard name.contains(where: { !$0.isWhitespace }) else { return nil }
+        return (String(name), String(remainder.drop(while: { $0.isWhitespace })))
+    }
+
+    func matches(_ entry: ClipEntry) -> Bool {
+        func contains(_ value: String?, _ needle: String) -> Bool {
+            value?.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], locale: Self.locale) != nil
+        }
+        if let app, !contains(entry.sourceName, app) && !contains(entry.sourceID, app) { return false }
+        return phrase.isEmpty || contains(entry.text, phrase)
     }
 }

@@ -100,6 +100,8 @@ private final class HistoryWindow: NSPanel {
             empty.isEnabled = false; menu.addItem(empty)
         }
         menu.addItem(.separator())
+        let search = NSMenuItem(title: "Search Clippings…", action: #selector(openSearch), keyEquivalent: "f")
+        search.target = self; menu.addItem(search)
         let prefs = NSMenuItem(title: "Preferences...", action: #selector(openPreferences), keyEquivalent: ",")
         prefs.target = self; menu.addItem(prefs)
         menu.addItem(.separator())
@@ -112,8 +114,11 @@ private final class HistoryWindow: NSPanel {
         return menu
     }
     public static func menuTitle(_ text: String) -> String {
-        let line = text.components(separatedBy: .newlines).first ?? ""
-        return line.count > 40 ? String(line.prefix(40)) + "..." : line
+        // Leave the original copy unchanged, but do not show an empty menu row
+        // for a multiline clipping that starts with blank or indented lines.
+        let preview = text.drop(while: { $0.isWhitespace })
+            .prefix(41).prefix(while: { !$0.isNewline })
+        return String(preview.prefix(40)) + (preview.count > 40 ? "..." : "")
     }
     @objc private func copyMenuEntry(_ item: NSMenuItem) {
         guard let id = item.representedObject as? UUID else { return }
@@ -128,6 +133,7 @@ private final class HistoryWindow: NSPanel {
         model.query = ""
         statusItem.menu = makeHistoryMenu(); statusItem.button?.performClick(nil); statusItem.menu = nil
     }
+    @objc private func openSearch() { showHistory() }
     @objc private func openPreferences() { preferences.show() }
     @objc private func clearHistory() {
         let alert = NSAlert(); alert.messageText = "Clear Clippings"

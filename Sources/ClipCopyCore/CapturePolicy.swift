@@ -13,19 +13,22 @@ public struct CapturePolicy: Sendable {
     ]
     private let excludedIDs: Set<String>
     private let excludedNames: Set<String>
+    private static func normalized(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
     public init(excludedBundleIDs: [String] = [], excludedNames: [String] = []) {
-        excludedIDs = Set((excludedBundleIDs + Array(Self.mandatoryIDs)).map { $0.lowercased() })
-        self.excludedNames = Set((excludedNames + ["1Password", "Bitwarden", "KeePassXC", "Passwords", "Passwörter"]).map { $0.lowercased() })
+        excludedIDs = Set((excludedBundleIDs + Array(Self.mandatoryIDs)).map(Self.normalized))
+        self.excludedNames = Set((excludedNames + ["1Password", "Bitwarden", "KeePassXC", "Passwords", "Passwörter"]).map(Self.normalized))
     }
 
     public func readAllowedText(types: Set<String>, sourceBundleID: String?, activeBundleID: String?, activeAppName: String?,
                                 numberOfItems: Int, paused: Bool, locked: Bool, readText: () -> String?) -> String? {
         guard !paused, !locked, numberOfItems == 1, types.isDisjoint(with: Self.forbiddenTypes),
               !types.isDisjoint(with: ["public.utf8-plain-text", "public.plain-text", "NSStringPboardType"]),
-              let active = activeBundleID, !active.isEmpty, !excludedIDs.contains(active.lowercased()),
-              !excludedNames.contains((activeAppName ?? "").lowercased()) else { return nil }
-        if let source = sourceBundleID {
-            guard !source.isEmpty, !excludedIDs.contains(source.lowercased()) else { return nil }
+              let active = activeBundleID.map(Self.normalized), !active.isEmpty, !excludedIDs.contains(active),
+              !excludedNames.contains(Self.normalized(activeAppName ?? "")) else { return nil }
+        if let source = sourceBundleID.map(Self.normalized) {
+            guard !source.isEmpty, !excludedIDs.contains(source) else { return nil }
         }
         guard let text = readText(), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return text

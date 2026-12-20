@@ -85,6 +85,25 @@ import ClipCopyCore
         expectEqual(MenuBarController.menuTitle(String(repeating: "a",count: 41)), String(repeating: "a",count: 40) + "...")
         expectEqual(MenuBarController.menuTitle("first\nsecond"), "first")
     }
+    func testSearchMenuAndSourceSelectionPreserveOriginalText() {
+        let entry = ClipEntry(text: "\n  \t\r\n  🧪 Draft\nSecond line", sourceName: "Test Editor")
+        let model = ClipModel(isDemo: true, history: History(entries: [entry]))
+        let menu = MenuBarController(model: model).makeHistoryMenu()
+        expectEqual(menu.items[2].title, "🧪 Draft")
+        expectEqual(menu.items.first { $0.title == "Search Clippings…" }?.keyEquivalent, "f")
+        let panel = HistoryPanelView(model: model)
+        panel.searchField.stringValue = "app:\"Test Editor\" Draft"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(panel.table.numberOfRows, 1)
+        panel.activateSelection()
+        expectEqual(model.testBuffer, entry.text)
+        model.protect()
+        panel.reload()
+        expectEqual(panel.table.numberOfRows, 0)
+        expectEqual(panel.searchField.stringValue, "")
+        expectTrue(model.testBuffer.isEmpty)
+    }
+
     func testDeleteUsesDisplayedIdentityDuringNewCapture() {
         let model = ClipModel.demo()
         model.confirmBeforeDeleting = false

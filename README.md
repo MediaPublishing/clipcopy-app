@@ -18,6 +18,16 @@ Native text history menu, Cmd+1…9 while that menu is open, configurable storag
 
 No images/files, automatic paste, global hotkey, cloud sync, automatic updates or public history import. History depends on the local Keychain key; losing the key cannot be automatically repaired. Ad-hoc updates may require Keychain approval again. Option-click the paperclip to search all saved text. Results show the most recent capture date and time. Press Return to copy, then Cmd+V to paste.
 
+## Search in the development build
+
+Open **Search Clippings…** in the menu or press Cmd+F while the menu is open. Option-click still opens the same search panel. Type a phrase to search the text of all stored clippings, including those beyond the menu limit.
+
+- `app:Mail invoice` finds text containing “invoice” from an app whose name or bundle identifier contains “Mail”.
+- `app:"Text Edit"` matches a source name with spaces. The latest capture determines the recorded source.
+- `text:app:Mail` finds the literal text “app:Mail”.
+
+These additions are pending a signed release. The download above remains version 0.1.2.
+
 ## Build and verify
 
 Requires Swift 6.2+ and a current macOS SDK (Xcode or Command Line Tools):

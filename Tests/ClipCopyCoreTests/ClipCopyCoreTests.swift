@@ -42,6 +42,53 @@ import ClipCopyCore
         expectEqual(history.visibleEntries(query: "apfel").map(\.text), ["Äpfel"])
     }
 
+    func testSearchByAppNameBundleAndTextBeyondMenu() {
+        let mail = ClipEntry(text: "Grüße vom Team", sourceID: "org.example.post", sourceName: "Mail")
+        let note = ClipEntry(text: "Grüße vom Team", sourceName: "Büro Notizen")
+        let other = ClipEntry(text: "Andere Nachricht", sourceName: "Mail")
+        let history = History(entries: [ClipEntry(text: "Mail"), mail, note, other], settings: ClipSettings(displayLimit: 1))
+        expectEqual(history.visibleEntries(query: "app:MAIL"), [mail, other])
+        expectEqual(history.visibleEntries(query: "APP:mail   Grusse vom"), [mail])
+        expectEqual(history.visibleEntries(query: "app:org.example.post"), [mail])
+        expectEqual(history.visibleEntries(query: "app:\"Buro Notizen\" grüsse"), [note])
+        expectEqual(history.visibleEntries(query: "app:Mail Notizen"), [])
+        expectEqual(history.visibleEntries(query: "Mail").map(\.text), ["Mail"])
+    }
+
+    func testSearchLiteralPrefixesAndIncompleteAppFilters() {
+        let text = ClipEntry(text: "app:Mail invoice")
+        let incomplete = ClipEntry(text: "app:\"Büro")
+        let history = History(entries: [text, incomplete])
+        expectEqual(history.visibleEntries(query: "app:Mail"), [])
+        expectEqual(history.visibleEntries(query: "text:app:Mail"), [text])
+        expectEqual(history.visibleEntries(query: "app:"), [text, incomplete])
+        expectEqual(history.visibleEntries(query: "app:\"Büro"), [incomplete])
+        expectTrue(history.visibleEntries(query: "app:\"\"").isEmpty)
+    }
+
+    func testSourceSearchTracksTheLatestCaptureWithoutChangingIdentity() {
+        let original = ClipEntry(text: "Synthetic", sourceName: "Mail")
+        var history = History(entries: [original])
+        expectFalse(history.ingest(ClipEntry(text: original.text, sourceName: "Notes")))
+        expectEqual(history.visibleEntries(query: "app:Notes").first?.id, original.id)
+        expectTrue(history.visibleEntries(query: "app:Mail").isEmpty)
+    }
+
+    func testPaddedIgnoredSourcesAreRejectedBeforeReading() {
+        let policy = CapturePolicy(excludedBundleIDs: [" org.example.hidden "], excludedNames: [" Editor "])
+        var calls = 0
+        for (source, active, name) in [("com.apple.Passwords\n", "org.example.ok", "OK"),
+                                      ("org.example.hidden", "org.example.ok", "OK"),
+                                      ("org.example.ok", "  ", "OK"),
+                                      ("org.example.ok", "org.example.ok", "editor\n"),
+                                      ("\t", "org.example.ok", "OK")] {
+            expectNil(policy.readAllowedText(types: ["public.plain-text"], sourceBundleID: source,
+                activeBundleID: active, activeAppName: name, numberOfItems: 1,
+                paused: false, locked: false) { calls += 1; return "Synthetic" })
+        }
+        expectEqual(calls, 0)
+    }
+
     func testSettingsValidationAndUpdateLimit() throws {
         expectThrows(try ClipSettings(storeLimit: 0).validated())
         expectThrows(try ClipSettings(storeLimit: 1, displayLimit: 2).validated())

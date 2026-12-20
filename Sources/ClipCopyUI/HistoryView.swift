@@ -26,9 +26,11 @@ public struct HistoryView: NSViewRepresentable {
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 325))
         wantsLayer = true; layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         searchField.font = .systemFont(ofSize: 32)
-        searchField.placeholderString = "Search all clippings"
+        searchField.placeholderString = "Search text or use app:Mail"
+        searchField.toolTip = "Filter by source app and text, for example app:Mail invoice or app:\"Text Edit\" draft."
         searchField.delegate = self
         searchField.setAccessibilityLabel("Search clippings")
+        searchField.setAccessibilityHelp(searchField.toolTip)
         addSubview(searchField)
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("clipping"))
         column.width = 545; table.addTableColumn(column)

@@ -110,17 +110,28 @@ import ClipCopyCore
     package var replaceShortcut: ((ShortcutAction, KeyBinding?) -> Bool)?
     package var shortcutInput: ((KeyBinding) -> Void)?
     package func changeShortcut(_ action: ShortcutAction, to key: KeyBinding?) -> Bool {
-        guard !locked, key == nil || shortcuts[action.other] != key,
+        if case .folder(let id) = action, key != nil, !history.folders.contains(where: { $0.id == id }) { return false }
+        guard !locked, key == nil || !shortcuts.actions.contains(where: { $0 != action && shortcuts[$0] == key }),
               isDemo || replaceShortcut?(action, key) == true else { return false }
         unavailable.remove(action)
         shortcuts[action] = key
         return true
+    }
+    package func discardDeletedFolderShortcuts() {
+        guard !locked else { return }
+        let ids = Set(history.folders.map(\.id))
+        for action in shortcuts.actions {
+            if case .folder(let id) = action, !ids.contains(id), !changeShortcut(action, to: nil) {
+                unavailable.insert(action)
+            }
+        }
     }
     package func editFolders(_ change: (inout History) -> Bool) -> Bool {
         guard !locked else { return false }
         var next = history
         guard change(&next), isDemo || commit?(next) == true else { return false }
         history = next
+        discardDeletedFolderShortcuts()
         return true
     }
     public func protect() {

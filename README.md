@@ -2,13 +2,13 @@
 
 A native macOS menu bar utility for reusing copied text. Select a history entry, then paste with Cmd+V. Text history is encrypted locally with a key in macOS Keychain. No account, telemetry or cloud sync.
 
-[Website](https://clipcopy.pages.dev/) · [English](https://clipcopy.pages.dev/en/) · [Download beta](https://github.com/MediaPublishing/clipcopy-app/releases/tag/v0.1.6)
+[Website](https://clipcopy.pages.dev/) · [English](https://clipcopy.pages.dev/en/) · [Download beta](https://github.com/MediaPublishing/clipcopy-app/releases/tag/v0.1.7)
 
 ## Beta requirements and setup
 
 - Apple Silicon, macOS 15.4 or newer. Intel builds are not included.
 - Download the release ZIP, extract it and move ClipCopy.app to Applications.
-- Version 0.1.6 is Developer ID signed and Apple notarized, with the notarization ticket stapled to the app. macOS may still ask you to confirm opening a downloaded app and grant clipboard access.
+- Version 0.1.7 is Developer ID signed and Apple notarized, with the notarization ticket stapled to the app. macOS may still ask you to confirm opening a downloaded app and grant clipboard access.
 - In Preferences… → General, enable **Record clipboard history**. Allow clipboard access if requested. If needed, choose persistent access in System Settings → Privacy & Security → Clipboard, then enable recording again. Only new copies are captured.
 - Quit other clipboard apps before enabling recording. Launch at login is optional.
 
@@ -21,6 +21,8 @@ No images/files, automatic paste, cloud sync, automatic updates or public histor
 Click a date to collapse or expand that day. Search includes collapsed days. Click the star to add or remove a favorite without copying it. Favorites are encrypted with your history and are exempt from automatic trimming. Removing a star returns the clip to the front of regular history and can displace the oldest regular clip. Clear Clippings still removes favorites.
 
 ## Shortcuts and favorite folders
+
+Select a favorite folder in Preferences → Organize and click Set shortcut… next to Folder shortcut. Press a combination with Control, Option or Command. The shortcut opens only that folder, including when you search. Renaming keeps the shortcut. Click Clear beside Folder shortcut to remove the binding. Deleting the folder also releases its shortcut and keeps its clips starred.
 
 In Preferences → Organize click the shortcut button for Search or Favorites. Press a key with Control, Option or Command. Shift is optional. Esc cancels. Clear disables a shortcut. Restore default resets Search. The Favorites shortcut is initially off. If a combination cannot be registered, the previous shortcut stays in place.
 

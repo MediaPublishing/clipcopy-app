@@ -17,6 +17,8 @@ import ClipCopyCore
     private var clips: [ClipEntry] = []
     private var folders: [FavoriteFolder] = []
     private var recorders: [ShortcutAction:NSButton] = [:]
+    private var folderKey: NSButton!
+    private var clearFolderKey: NSButton!
     private let feedback = NSTextField(labelWithString: "")
     private let folder = NSPopUpButton()
     private let name = NSTextField()
@@ -29,11 +31,11 @@ import ClipCopyCore
         self.model = model
         super.init(frame: NSRect(x: 0, y: 0, width: 560, height: 480))
         label("Global shortcuts", 20, 441, bold: true)
-        for (index, action) in ShortcutAction.allCases.enumerated() {
+        for (index, action) in ShortcutAction.globalActions.enumerated() {
             let y = 401 - CGFloat(index * 34)
             label(action.title, 20, y + 4)
             let record = button("", 141, y, 178, #selector(recordKey(_:)))
-            record.tag = Int(action.rawValue)
+            record.tag = index + 1
             record.setAccessibilityLabel("Record " + action.title + " shortcut")
             recorders[action] = record
             let disable = button("Clear", 324, y, 76, #selector(clearKey(_:)))
@@ -46,7 +48,7 @@ import ClipCopyCore
         addSubview(feedback)
         label("Favorite folders", 20, 303, bold: true)
         folder.frame = NSRect(x: 16, y: 265, width: 153, height: 28)
-        folder.setAccessibilityLabel("Folder to rename or remove")
+        folder.setAccessibilityLabel("Folder to edit or assign a shortcut")
         folder.target = self
         folder.action = #selector(selectFolder)
         addSubview(folder)
@@ -57,12 +59,16 @@ import ClipCopyCore
         button("Add", 326, 265, 60, #selector(addFolder))
         rename = button("Rename", 384, 265, 82, #selector(renameFolder))
         remove = button("Delete", 464, 265, 80, #selector(deleteFolder))
+        label("Folder shortcut", 20, 235)
+        folderKey = button("", 141, 231, 178, #selector(recordKey(_:)))
+        clearFolderKey = button("Clear", 324, 231, 76, #selector(clearKey(_:)))
+        clearFolderKey.setAccessibilityLabel("Clear folder shortcut")
         let hint = NSTextField(labelWithString: "Deleting a folder keeps its clips in Favorites.")
-        hint.frame = NSRect(x: 20, y: 240, width: 515, height: 18)
+        hint.frame = NSRect(x: 20, y: 207, width: 515, height: 18)
         hint.font = .systemFont(ofSize: 12)
         hint.textColor = .secondaryLabelColor
         addSubview(hint)
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 520, height: 209))
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 520, height: 177))
         for (title, width) in [("Favorite", 310.0), ("Folder", 176.0)] {
             let column = NSTableColumn(identifier: .init(title))
             column.title = title
@@ -79,7 +85,7 @@ import ClipCopyCore
         scroll.borderType = .bezelBorder
         scroll.hasVerticalScroller = true
         addSubview(scroll)
-        empty.frame = NSRect(x: 45, y: 105, width: 470, height: 23)
+        empty.frame = NSRect(x: 45, y: 89, width: 470, height: 23)
         empty.alignment = .center
         empty.textColor = .secondaryLabelColor
         addSubview(empty)
@@ -115,6 +121,15 @@ import ClipCopyCore
         for (action, b) in recorders {
             b.title = recording == action ? "Press keys…" : (model.shortcuts[action]?.label ?? "Set shortcut…")
         }
+        folderKey.isEnabled = folderID != nil
+        folderKey.title = "Set shortcut…"
+        clearFolderKey.isEnabled = false
+        if let id = folderID {
+            let target = ShortcutAction.folder(id)
+            folderKey.title = recording == target ? "Press keys…" : (model.shortcuts[target]?.label ?? "Set shortcut…")
+            folderKey.setAccessibilityLabel("Record shortcut for " + (folder.titleOfSelectedItem ?? "folder"))
+            clearFolderKey.isEnabled = model.shortcuts[target] != nil
+        }
         feedback.stringValue = model.unavailable.isEmpty
             ? "Click a shortcut, then press a key with Control, Option or Command. Esc cancels."
             : "Shortcut unavailable. Choose another combination or Option-click the paperclip."
@@ -135,8 +150,12 @@ import ClipCopyCore
         }
         super.viewWillMove(toWindow: newWindow)
     }
+    private func action(for button: NSButton) -> ShortcutAction? {
+        if button === folderKey || button === clearFolderKey { return folderID.map(ShortcutAction.folder) }
+        return ShortcutAction.globalActions.first { recorders[$0]?.tag == button.tag }
+    }
     @objc private func recordKey(_ sender: NSButton) {
-        guard let target = ShortcutAction(rawValue: UInt32(sender.tag)), !model.locked else { return }
+        guard let target = action(for: sender), !model.locked else { return }
         let wasRecording = recording == target
         cancel()
         if wasRecording { return }
@@ -145,7 +164,7 @@ import ClipCopyCore
         refreshKeys()
         capture = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
             guard let self, let target = self.recording else { return event }
-            if event.type == .leftMouseDown, let button = self.recorders[target],
+            if event.type == .leftMouseDown, let button = self.recorders[target] ?? self.folderKey,
                event.window === self.window, button.bounds.contains(button.convert(event.locationInWindow, from: nil)) {
                 return event
             }
@@ -169,7 +188,7 @@ import ClipCopyCore
         else { feedback.stringValue = "Shortcut unavailable. Your previous shortcut is unchanged." }
     }
     @objc private func clearKey(_ sender: NSButton) {
-        if let action = ShortcutAction(rawValue: UInt32(sender.tag)) { apply(action, nil) }
+        if let action = action(for: sender) { apply(action, nil) }
     }
     @objc private func resetKey() { apply(.search, .standard) }
     private var folderID: UUID? {
@@ -187,8 +206,9 @@ import ClipCopyCore
         remove.isEnabled = folder.isEnabled
         empty.isHidden = !clips.isEmpty
         table.reloadData()
+        refreshKeys()
     }
-    @objc private func selectFolder() { name.stringValue = folders.first { $0.id == folderID }?.name ?? "" }
+    @objc private func selectFolder() { cancel(); name.stringValue = folders.first { $0.id == folderID }?.name ?? "" }
     private func save(_ id: UUID?) {
         let title = name.stringValue
         guard model.editFolders({ $0.saveFolder(id: id, name: title) }) else {
@@ -232,6 +252,7 @@ import ClipCopyCore
         let destination = sender.ids.indices.contains(index) ? sender.ids[index] : nil
         if !model.editFolders({ $0.moveFavorite(id, to: destination) }) {
             table.reloadData()
+        refreshKeys()
             feedback.stringValue = "Could not move favorite."
         }
     }

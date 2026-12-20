@@ -87,9 +87,9 @@ import ServiceManagement
             model.shortcuts = saved
         }
         let installed = HistoryShortcut.install { [weak self] target in
-            self?.menus?.openFromShortcut(favoritesOnly: target == .favorites)
+            self?.menus?.openFromShortcut(target)
         }
-        for target in ShortcutAction.allCases where model.shortcuts[target] != nil {
+        for target in model.shortcuts.actions where model.shortcuts[target] != nil {
             if !installed || !HistoryShortcut.replace(target, with: model.shortcuts[target]) {
                 model.unavailable.insert(target)
             }
@@ -104,6 +104,7 @@ import ServiceManagement
             DispatchQueue.main.async { [weak self] in self?.menus?.updateShortcutTip() }
             return true
         }
+        model.discardDeletedFolderShortcuts()
         menus?.updateShortcutTip()
         let registered = installed && model.shortcuts[.search] != nil && !model.unavailable.contains(.search)
         if CommandLine.arguments.contains("--report-shortcut") {

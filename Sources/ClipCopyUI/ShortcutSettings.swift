@@ -1,9 +1,15 @@
 import AppKit
 
-package enum ShortcutAction: UInt32, CaseIterable {
-    case search = 1, favorites = 2
-    package var other: Self { self == .search ? .favorites : .search }
-    package var title: String { self == .search ? "Search" : "Favorites" }
+package enum ShortcutAction: Hashable {
+    case search, favorites, folder(UUID)
+    package static let globalActions: [Self] = [.search, .favorites]
+    package var title: String {
+        switch self {
+        case .search: return "Search"
+        case .favorites: return "Favorites"
+        case .folder: return "Folder"
+        }
+    }
 }
 
 package struct KeyBinding: Codable, Equatable {
@@ -47,9 +53,29 @@ package struct KeyBinding: Codable, Equatable {
 package struct ShortcutSettings: Codable, Equatable {
     private var search: KeyBinding? = .standard
     private var favorites: KeyBinding?
+    // Optional for settings saved before folder shortcuts. Never store folder names here.
+    private var folders: [UUID: KeyBinding]?
     package init() {}
+    package var actions: [ShortcutAction] {
+        ShortcutAction.globalActions + (folders?.keys.map(ShortcutAction.folder) ?? [])
+    }
     package subscript(action: ShortcutAction) -> KeyBinding? {
-        get { action == .search ? search : favorites }
-        set { if action == .search { search = newValue } else { favorites = newValue } }
+        get {
+            switch action {
+            case .search: return search
+            case .favorites: return favorites
+            case .folder(let id): return folders?[id]
+            }
+        }
+        set {
+            switch action {
+            case .search: search = newValue
+            case .favorites: favorites = newValue
+            case .folder(let id):
+                if folders == nil { folders = [:] }
+                folders?[id] = newValue
+                if folders?.isEmpty == true { folders = nil }
+            }
+        }
     }
 }

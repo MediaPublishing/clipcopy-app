@@ -13,7 +13,7 @@ root = Path(__file__).resolve().parent.parent
 os.chdir(root)
 identity = os.environ.get('CLIPCOPY_SIGNING_IDENTITY', '')
 profile = os.environ.get('CLIPCOPY_NOTARY_PROFILE', 'ClipCopy')
-version = os.environ.get('CLIPCOPY_VERSION', '0.1.2')
+version = os.environ.get('CLIPCOPY_VERSION', '0.1.4')
 if not identity or not re.fullmatch(r'\d+\.\d+\.\d+', version):
     sys.exit('Set CLIPCOPY_SIGNING_IDENTITY and a three-part CLIPCOPY_VERSION. No files changed.')
 

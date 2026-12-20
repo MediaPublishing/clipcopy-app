@@ -1,11 +1,11 @@
-# ClipCopy 0.1.2 beta
+# ClipCopy 0.1.4 beta
 
-Option-click the paperclip to search all saved text, even beyond your menu display limit. Results show the day, date and time of the most recent copy. Press Return to copy and Cmd+V to paste. A regular click still opens the native menu.
+Option-click the paperclip. Click a date to collapse or expand that day. Click the star beside a clip to move it into Favorites without copying it. Click the star again to remove it from Favorites. A search includes collapsed days. Return copies the selected result. Paste with Cmd+V.
 
-- Keeps the selected clipping stable if new text arrives before deletion.
-- Keeps history locked while any reported session lock remains active and restores recording after a successful retry if previously enabled.
-- Apple Silicon, macOS 15.4 or later. Developer ID signed and notarized by Apple.
+Favorites are encrypted with your history and still count toward the storage limit. When the limit is reached, the oldest clips can drop out, including favorites. Clearing history removes favorites too.
 
-Quit ClipCopy and replace the app. Keep the previous app until you confirm access to your history. macOS may ask for Keychain and clipboard access again. No archive migration is required. Version 0.1.1 remains available for rollback.
+Quit ClipCopy and replace your existing app. No database migration required. A downgrade to 0.1.2 may discard favorite markers when the earlier version saves your history.
 
-SHA-256 for ClipCopy-0.1.2-arm64.zip is `48bb0f84e9e7fe6b0d78be26eee5a51ebb6f8db305d9ce2cf074703994f36e9f`.
+Apple Silicon, macOS 15.4 or later. Developer ID signed and notarized by Apple.
+
+SHA-256 for ClipCopy-0.1.4-arm64.zip is `4bc893df445f602a0ce06437689a8862b65fd7d5ecd3a1479fa14c6464e26804`.

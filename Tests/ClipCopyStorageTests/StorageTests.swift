@@ -11,6 +11,26 @@ import ClipCopyStorage
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir.appendingPathComponent(name)
     }
+    func testFavoriteReopensAndSurvivesRecapture() throws {
+        let url = try temporaryURL(), key = SymmetricKey(size: .bits256)
+        let old = ClipEntry(text: "Synthetic only")
+        let encoded = try JSONEncoder().encode(old)
+        expectNil(encoded.range(of: Data("favorite".utf8)))
+        var history = History(entries: [try JSONDecoder().decode(ClipEntry.self, from: encoded)])
+        expectFalse(history.entries[0].isFavorite)
+        expectTrue(history.toggleFavorite(id: old.id))
+        history.ingest(ClipEntry(text: old.text))
+        do {
+            let store = try EncryptedStore(url: url, key: key)
+            try store.save(ArchiveState(entries: history.entries))
+        }
+        let saved = try EncryptedStore(url: url, key: key).load()
+        expectEqual(saved.entries.count, 1)
+        expectEqual(saved.entries[0].id, old.id)
+        expectTrue(saved.entries[0].isFavorite)
+        history.removeAll()
+        expectTrue(history.entries.isEmpty)
+    }
     func testEncryptedArchiveReopensExactlyWithoutTTL() throws {
         let url = try temporaryURL(), key = SymmetricKey(size: .bits256)
         let entries = [ClipEntry(text: "CANARY-ONLY-SYNTHETIC-äöü", sourceName: "SYNTHETIC-APP", createdAt: Date(timeIntervalSince1970: 1)), ClipEntry(text: "CANARY-ONLY-SYNTHETIC-äöü")]

@@ -43,15 +43,29 @@ import ClipCopyCore
         return visible.first { $0.id == selectedID }
     }
     @discardableResult public func copySelected() -> Bool {
-        guard let entry = selected else { message = "Bitte einen Eintrag auswählen."; return false }
+        copyEntry(selected)
+    }
+    func copyPanelEntry(id: UUID) -> Bool {
+        guard !locked else { return false }
+        return copyEntry(history.entry(id: id))
+    }
+    @discardableResult public func toggleFavorite(id: UUID) -> Bool {
+        guard !locked else { return false }
+        var next = history
+        guard next.toggleFavorite(id: id), isDemo || commit?(next) == true else { return false }
+        history = next
+        return true
+    }
+    private func copyEntry(_ entry: ClipEntry?) -> Bool {
+        guard let entry else { message = "Bitte einen Eintrag auswählen."; return false }
         if isDemo { testBuffer = entry.text; message = "Testkopie bereit."; return true }
         guard copyText?(entry.text) == true else { message = "Kopieren fehlgeschlagen."; return false }
         message = "In Zwischenablage kopiert. Mit Cmd+V einfügen."
         return true
     }
     public func pasteTest() { guard isDemo else { return }; testResult = testBuffer }
-    public func moveSelection(by offset: Int) {
-        let entries = visible
+    public func moveSelection(by offset: Int) { moveSelection(by: offset, in: visible) }
+    func moveSelection(by offset: Int, in entries: [ClipEntry]) {
         guard !entries.isEmpty else { selectedID = nil; return }
         guard let selectedID, let index = entries.firstIndex(where: { $0.id == selectedID }) else {
             self.selectedID = offset < 0 ? entries.last?.id : entries.first?.id

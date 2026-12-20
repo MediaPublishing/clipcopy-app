@@ -39,6 +39,7 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         core.testCapturePolicyRejectsPausedLockedOrWrongCount()
         core.testRichTextWithExplicitPlainRepresentationIsAccepted()
         let storage = StorageTests()
+        try storage.testLimitOnlyEvictsRegularClips()
         try storage.testFavoriteReopensAndSurvivesRecapture()
         try storage.testEncryptedArchiveReopensExactlyWithoutTTL()
         try storage.testWrongKeyAndTamperFailWithoutReset()
@@ -46,6 +47,7 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         try storage.testDeletedCiphertextIsNotAcceptedAsCompleteHistory()
         try storage.tearDown()
         let adapter = AdapterTests()
+        adapter.testShortcutOpensOnlyUnlockedSearch()
         adapter.testOverlappingSessionHolds()
         adapter.testKeyboardSelectionMovesWithinFilteredResultsAndStopsAtEdges()
         adapter.testAlternativePlainTextRepresentationIsCaptured()
@@ -62,6 +64,6 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         ui.testNativeMenuEmptyAndTruncation()
         ui.testDeleteUsesDisplayedIdentityDuringNewCapture()
         ui.testPreferencesLoadAndDeleteKeepBackendSafety()
-        print("{\"passedTests\":30,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
+        print("{\"passedTests\":32,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
     }
 }

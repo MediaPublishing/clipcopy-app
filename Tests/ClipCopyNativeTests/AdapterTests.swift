@@ -1,10 +1,48 @@
 import Foundation
+import Carbon
 import AppKit
 import ClipCopyCore
 import ClipCopyUI
 import ClipCopyNative
 
 @MainActor final class AdapterTests: LocalTestCase {
+    func testShortcutOpensOnlyUnlockedSearch() {
+        _ = NSApplication.shared
+        let model = ClipModel.demo()
+        let menu = MenuBarController(model: model)
+        menu.start()
+        menu.setShortcutAvailable(false)
+        expectTrue(menu.statusButton?.toolTip?.contains("unavailable") == true)
+        // Leave the installed app's V binding untouched.
+        expectTrue(HistoryShortcut.start(keyCode: UInt32(kVK_F19)) { menu.openFromShortcut() })
+        defer { HistoryShortcut.stop() }
+        func send(_ number: UInt32) -> OSStatus {
+            var event: EventRef?
+            guard CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+                              GetCurrentEventTime(), 0, &event) == noErr, let event else { fatalError() }
+            defer { ReleaseEvent(event) }
+            var id = EventHotKeyID(signature: 0x434C4350, id: number)
+            precondition(SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                           MemoryLayout<EventHotKeyID>.size, &id) == noErr)
+            return SendEventToEventTarget(event, GetApplicationEventTarget())
+        }
+        func visiblePanel() -> HistoryPanelView? {
+            NSApp.windows.filter { $0.isVisible }.compactMap { $0.contentView as? HistoryPanelView }.first
+        }
+        _ = send(42)
+        expectNil(visiblePanel())
+        expectEqual(send(1), noErr)
+        guard let panel = visiblePanel() else { fatalError("Shortcut did not open search") }
+        panel.searchField.stringValue = "Grusse"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(send(1), noErr)
+        expectEqual(model.query, "Grusse")
+        panel.activateSelection()
+        expectEqual(model.testBuffer, "Grüße aus dem Testlabor\nZweite Zeile")
+        model.protect()
+        expectEqual(send(1), noErr)
+        expectNil(visiblePanel())
+    }
     func testOverlappingSessionHolds() {
         var protection = SessionProtection()
         expectFalse(protection.release(.sleep))

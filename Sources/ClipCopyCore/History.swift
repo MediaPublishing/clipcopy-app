@@ -47,7 +47,21 @@ public struct History: Sendable {
     /// Import and restore preserve duplicates and source order.
     public init(entries: [ClipEntry] = [], settings: ClipSettings = ClipSettings()) {
         self.settings = settings
-        self.entries = Array(entries.prefix(max(0, settings.storeLimit)))
+        self.entries = entries
+        trimHistory()
+    }
+
+    public var regularCount: Int { entries.lazy.filter { !$0.isFavorite }.count }
+
+    private mutating func trimHistory() {
+        guard entries.count > settings.storeLimit else { return }
+        var remaining = max(0, settings.storeLimit)
+        entries.removeAll { entry in
+            if entry.isFavorite { return false }
+            guard remaining > 0 else { return true }
+            remaining -= 1
+            return false
+        }
     }
 
     @discardableResult public mutating func ingest(_ entry: ClipEntry) -> Bool {
@@ -60,19 +74,26 @@ public struct History: Sendable {
             return false
         }
         entries.insert(entry, at: 0)
-        entries = Array(entries.prefix(settings.storeLimit))
+        trimHistory()
         return true
     }
 
     public mutating func toggleFavorite(id: UUID) -> Bool {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
-        entries[index].favorite = entries[index].isFavorite ? nil : true
+        if entries[index].isFavorite {
+            var restored = entries.remove(at: index)
+            restored.favorite = nil
+            entries.insert(restored, at: 0)
+            trimHistory()
+        } else {
+            entries[index].favorite = true
+        }
         return true
     }
 
     public mutating func updateSettings(_ value: ClipSettings) throws {
         settings = try value.validated()
-        entries = Array(entries.prefix(settings.storeLimit))
+        trimHistory()
     }
     public func entry(id: UUID) -> ClipEntry? { entries.first { $0.id == id } }
     public mutating func remove(id: UUID) { entries.removeAll { $0.id == id } }

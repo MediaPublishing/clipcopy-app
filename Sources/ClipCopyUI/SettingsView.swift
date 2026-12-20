@@ -27,10 +27,10 @@ public struct SettingsView: NSViewRepresentable {
             let name = NSTextField(labelWithString: label); name.frame = NSRect(x: 20,y: y+2,width: 80,height: 18)
             field.frame = NSRect(x: 104,y: y,width: 55,height: 22); field.delegate = self
             field.font = .systemFont(ofSize: 13); field.setAccessibilityLabel(label == "Remember:" ? "Remember Clippings" : "Display Clippings")
-            let unit = NSTextField(labelWithString: "clippings"); unit.frame = NSRect(x: 165,y: y+2,width: 120,height: 18)
+            let unit = NSTextField(labelWithString: field === remember ? "clips + all favorites" : "clippings"); unit.frame = NSRect(x: 165,y: y+2,width: 190,height: 18)
             clips.contentView?.addSubview(name); clips.contentView?.addSubview(field); clips.contentView?.addSubview(unit)
         }
-        remember.toolTip = "Maximum: 9,999 clippings"
+        remember.toolTip = "Up to 9,999 regular clips. Favorites are kept separately."
         let options = section("Options", frame: NSRect(x: 12,y: 54,width: 396,height: 70)); addSubview(options)
         startup.frame = NSRect(x: 20,y: 27,width: 350,height: 20); startup.target = self; startup.action = #selector(toggleStartup)
         record.frame = NSRect(x: 20,y: 1,width: 350,height: 20); record.target = self; record.action = #selector(toggleRecording)
@@ -68,9 +68,10 @@ public struct SettingsView: NSViewRepresentable {
             alert.informativeText = "The maximum allowed value for Remember Clippings is 9999. The value has been adjusted automatically."
             alert.addButton(withTitle: "OK"); alert.runModal()
         }
-        if store < model.history.entries.count {
+        let removed = model.history.regularCount - store
+        if removed > 0 {
             let alert = NSAlert(); alert.messageText = "Reduce Clipping Limit"
-            alert.informativeText = "You currently have \(model.history.entries.count) clippings stored. Reducing the limit to \(store) will immediately and permanently remove the oldest clippings. Do you want to continue?"
+            alert.informativeText = "Reducing the limit to \(store) permanently removes \(removed) of the oldest non-favorite clippings. All favorites are kept. Continue?"
             alert.addButton(withTitle: "Continue"); alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { refresh(); return }
         }

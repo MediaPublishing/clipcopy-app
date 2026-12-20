@@ -60,6 +60,20 @@ private final class HistoryWindow: NSPanel {
             showMenu()
         }
     }
+    package func setShortcutAvailable(_ available: Bool) {
+        statusButton?.toolTip = available
+            ? "ClipCopy · ⌃⌥⌘V or Option-click (⌥) to search"
+            : "ClipCopy · ⌃⌥⌘V unavailable. Option-click (⌥) to search."
+    }
+    package func openFromShortcut() {
+        guard !model.locked, statusItem.menu == nil, NSApp.modalWindow == nil else { return }
+        if popup.isVisible {
+            popup.makeKeyAndOrderFront(nil)
+            popup.makeFirstResponder(panel.searchField)
+        } else {
+            showHistory()
+        }
+    }
     public func showHistory() {
         if model.locked {
             model.retryOpen?()
@@ -131,7 +145,7 @@ private final class HistoryWindow: NSPanel {
     @objc private func openPreferences() { preferences.show() }
     @objc private func clearHistory() {
         let alert = NSAlert(); alert.messageText = "Clear Clippings"
-        alert.informativeText = "Click the Clear button if you want to delete all recorded clippings."
+        alert.informativeText = "Click the Clear button if you want to delete all recorded clippings, including favorites."
         alert.addButton(withTitle: "Clear"); alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn { model.clearHistory() }
     }

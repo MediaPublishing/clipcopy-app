@@ -61,6 +61,16 @@ import ClipCopyNative
                     recorder.performClick(nil)
                     send(53, [])
                     precondition(model.shortcutInput == nil && model.shortcuts[.favorites]?.keyCode == 3)
+                    precondition(model.editFolders { $0.saveFolder(name: "Example") })
+                    let target = ShortcutAction.folder(model.history.folders[0].id)
+                    let folder = view.subviews.compactMap { $0 as? NSButton }.last { $0.title == "Set shortcut…" }!
+                    folder.performClick(nil)
+                    send(3, [.control, .option, .shift])
+                    precondition(model.shortcuts[target]?.keyCode == 3)
+                    folder.performClick(nil)
+                    send(3, [.control, .option])
+                    precondition(model.shortcuts[target]?.modifiers.contains(.shift) == true)
+                    print("Folder recording and conflict handling passed.")
                     print("Recorder passed: unmodified input rejected, shortcut set and Escape preserved it.")
                     app.stop(nil)
                     app.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
@@ -99,6 +109,10 @@ import ClipCopyNative
                 _ = preview.editFolders { $0.saveFolder(name: "Links") && $0.saveFolder(name: "Prompts") }
                 let links = preview.history.folders[0].id
                 _ = preview.editFolders { $0.moveFavorite(link, to: links) }
+                let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .option],
+                                           timestamp: 0, windowNumber: 0, context: nil, characters: "l",
+                                           charactersIgnoringModifiers: "l", isARepeat: false, keyCode: 37)!
+                precondition(preview.changeShortcut(.folder(links), to: KeyBinding(event: key)))
                 let organizer = OrganizeView(model: preview)
                 try render(organizer, dark: theme == "dark", to: directory.appendingPathComponent("organize-\(theme).png"))
                 preview.history.ingest(ClipEntry(text: "Review notes", createdAt: Date().addingTimeInterval(-86400)))
@@ -106,6 +120,8 @@ import ClipCopyNative
                 let history = HistoryPanelView(model: preview)
                 try render(history, dark: theme == "dark", to: directory.appendingPathComponent("clipcopy-popup-\(theme).png"))
                 let tall = HistoryPanelView(model: preview)
+                tall.scope = .folder(links)
+                tall.reload()
                 tall.setFrameSize(NSSize(width: 600, height: 460))
                 try render(tall, dark: theme == "dark", to: directory.appendingPathComponent("clipcopy-popup-tall-\(theme).png"))
                 let general = GeneralPreferencesView(model: model)

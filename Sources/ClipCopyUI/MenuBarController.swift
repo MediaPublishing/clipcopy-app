@@ -65,28 +65,29 @@ private final class HistoryWindow: NSPanel {
     }
     package func updateShortcutTip() {
         var tips = ["ClipCopy", "⌥-click to search"]
-        for action in ShortcutAction.allCases {
+        for action in ShortcutAction.globalActions {
             if let binding = model.shortcuts[action] {
                 tips.append(action.title + " " + binding.label + (model.unavailable.contains(action) ? " unavailable" : ""))
             }
         }
         statusButton?.toolTip = tips.joined(separator: " · ")
     }
-    package func openFromShortcut(favoritesOnly: Bool = false) {
+    package func openFromShortcut(_ target: ShortcutAction = .search) {
         guard !model.locked, statusItem.menu == nil, NSApp.modalWindow == nil else { return }
         if let input = model.shortcutInput {
-            if let key = model.shortcuts[favoritesOnly ? .favorites : .search] { input(key) }
+            if let key = model.shortcuts[target] { input(key) }
             return
         }
-        if popup.isVisible && panel.favoritesOnly == favoritesOnly {
+        if case .folder(let id) = target, !model.history.folders.contains(where: { $0.id == id }) { return }
+        if popup.isVisible && panel.scope == target {
             popup.makeKeyAndOrderFront(nil)
             popup.makeFirstResponder(panel.searchField)
         } else {
-            showHistory(favoritesOnly: favoritesOnly)
+            showHistory(scope: target)
         }
     }
-    public func showHistory(favoritesOnly: Bool = false) {
-        panel.favoritesOnly = favoritesOnly
+    package func showHistory(scope: ShortcutAction = .search) {
+        panel.scope = scope
         if model.locked {
             model.retryOpen?()
             if model.locked { showFailure(); return }

@@ -22,7 +22,7 @@ import ClipCopyNative
                                          isARepeat: false, keyCode: UInt16(code))!
             return KeyBinding(event: event)!
         }
-        expectTrue(HistoryShortcut.install { menu.openFromShortcut(favoritesOnly: $0 == .favorites) })
+        expectTrue(HistoryShortcut.install { menu.openFromShortcut($0) })
         defer { HistoryShortcut.stop() }
         model.replaceShortcut = { HistoryShortcut.replace($0, with: $1) }
         expectTrue(HistoryShortcut.replace(.search, with: binding(kVK_F19)))
@@ -58,6 +58,26 @@ import ClipCopyNative
         expectEqual(visiblePanel()?.table.numberOfRows, 2)
         expectEqual(send(1), noErr)
         expectFalse(visiblePanel()!.favoritesOnly)
+        expectTrue(model.editFolders { $0.saveFolder(name: "First") && $0.saveFolder(name: "Second") })
+        let first = model.history.folders[0].id
+        let second = model.history.folders[1].id
+        let clip = model.history.entries[0].id
+        expectTrue(model.editFolders { $0.moveFavorite(clip, to: first) })
+        expectTrue(HistoryShortcut.replace(.folder(first), with: binding(kVK_F16)))
+        expectFalse(HistoryShortcut.replace(.folder(second), with: binding(kVK_F16)))
+        expectTrue(HistoryShortcut.replace(.folder(second), with: binding(kVK_F15)))
+        expectEqual(send(3), noErr)
+        expectEqual(panel.scope, .folder(first))
+        expectEqual(panel.table.numberOfRows, 1)
+        panel.searchField.stringValue = "example"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(panel.table.numberOfRows, 0)
+        expectEqual(send(4), noErr)
+        expectEqual(panel.scope, .folder(second))
+        expectEqual(model.query, "")
+        expectEqual(panel.table.numberOfRows, 0)
+        expectTrue(HistoryShortcut.replace(.folder(first), with: nil))
+        expectTrue(HistoryShortcut.replace(.folder(second), with: binding(kVK_F16)))
         expectTrue(HistoryShortcut.replace(.favorites, with: nil))
         model.protect()
         expectEqual(send(1), noErr)

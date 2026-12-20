@@ -39,9 +39,10 @@ public struct HistoryView: NSViewRepresentable {
         case clip(Int)
     }
     private var beforeSearch: (selection: UUID?, origin: NSPoint)?
-    package var favoritesOnly = false {
-        didSet { searchField.placeholderString = favoritesOnly ? "Search favorites" : "Search all clippings" }
+    package var scope: ShortcutAction = .search {
+        didSet { beforeSearch = nil }
     }
+    package var favoritesOnly: Bool { scope != .search }
     private var collapsed = Set<Section>()
     private var rows: [Row] = []
     private var entries: [ClipEntry] = []
@@ -55,7 +56,16 @@ public struct HistoryView: NSViewRepresentable {
         entries.removeAll()
         rows.removeAll()
         clipRows.removeAll()
+        searchField.placeholderString = favoritesOnly ? "Search favorites" : "Search all clippings"
         guard !model.locked else { collapsed.removeAll(); beforeSearch = nil; return }
+        if case .folder(let id) = scope {
+            guard let folder = model.history.folders.first(where: { $0.id == id }) else { return }
+            searchField.placeholderString = "Search " + folder.name
+            let source = model.query.isEmpty ? model.history.entries : model.visible
+            for entry in source where entry.isFavorite && entry.folderID == id { appendClip(entry) }
+            if entries.isEmpty && model.query.isEmpty { searchField.placeholderString = folder.name + " is empty" }
+            return
+        }
         if !model.query.isEmpty {
             for entry in model.visible where !favoritesOnly || entry.isFavorite { appendClip(entry) }
             return

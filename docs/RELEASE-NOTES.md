@@ -1,11 +1,11 @@
-# ClipCopy 0.1.4 beta
+# ClipCopy 0.1.5 beta
 
-Option-click the paperclip. Click a date to collapse or expand that day. Click the star beside a clip to move it into Favorites without copying it. Click the star again to remove it from Favorites. A search includes collapsed days. Return copies the selected result. Paste with Cmd+V.
+Press Control + Option + Command + V to open search from any app. If the shortcut is taken, Option-click the paperclip. Press Return to copy, then Command + V to paste.
 
-Favorites are encrypted with your history and still count toward the storage limit. When the limit is reached, the oldest clips can drop out, including favorites. Clearing history removes favorites too.
+The automatic limit now applies only to regular clips. Favorites stay encrypted and survive limit reductions. Removing a star returns the clip to the front of regular history and may displace the oldest regular clip. Clear Clippings still removes favorites.
 
-Quit ClipCopy and replace your existing app. No database migration required. A downgrade to 0.1.2 may discard favorite markers when the earlier version saves your history.
+Quit ClipCopy and replace the app. Downgrading to an older version can trim favorites.
 
 Apple Silicon, macOS 15.4 or later. Developer ID signed and notarized by Apple.
 
-SHA-256 for ClipCopy-0.1.4-arm64.zip is `4bc893df445f602a0ce06437689a8862b65fd7d5ecd3a1479fa14c6464e26804`.
+SHA-256 for ClipCopy-0.1.5-arm64.zip is `c539ac22738bcc8a0d0a7dd222dfd97018c7f70c1735a8528232660e9eabd8dc`.

@@ -11,6 +11,35 @@ import ClipCopyStorage
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir.appendingPathComponent(name)
     }
+    func testLimitOnlyEvictsRegularClips() throws {
+        let limit = ClipSettings(storeLimit: 1, displayLimit: 1)
+        let a = ClipEntry(text: "A"), b = ClipEntry(text: "B")
+        var history = History(entries: [a, b])
+        expectTrue(history.toggleFavorite(id: a.id))
+        expectTrue(history.toggleFavorite(id: b.id))
+        history.ingest(ClipEntry(text: "First"))
+        history.ingest(ClipEntry(text: "Second"))
+        try history.updateSettings(limit)
+        expectEqual(history.entries.map { $0.text }, ["Second", "A", "B"])
+        history.ingest(ClipEntry(text: "Third"))
+        expectEqual(history.entries.map { $0.text }, ["Third", "A", "B"])
+        expectFalse(history.ingest(ClipEntry(text: "B")))
+        expectEqual(history.regularCount, 1)
+        let url = try temporaryURL(), key = SymmetricKey(size: .bits256)
+        do {
+            let store = try EncryptedStore(url: url, key: key)
+            try store.save(ArchiveState(entries: history.entries, settings: limit))
+        }
+        let saved = try EncryptedStore(url: url, key: key).load()
+        var restored = History(entries: saved.entries, settings: saved.settings)
+        expectEqual(restored.entries, history.entries)
+        expectTrue(restored.toggleFavorite(id: a.id))
+        expectEqual(restored.entries.map { $0.text }, ["A", "B"])
+        expectEqual(restored.regularCount, 1)
+        expectTrue(restored.entries[1].isFavorite)
+        restored.remove(id: b.id)
+        expectEqual(restored.entries.map { $0.text }, ["A"])
+    }
     func testFavoriteReopensAndSurvivesRecapture() throws {
         let url = try temporaryURL(), key = SymmetricKey(size: .bits256)
         let old = ClipEntry(text: "Synthetic only")

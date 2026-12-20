@@ -79,5 +79,13 @@ import ServiceManagement
         guard let owner = Self.owner else { return }
         menus = MenuBarController(model: owner.model)
         menus?.start()
+        let registered = HistoryShortcut.start { [weak self] in self?.menus?.openFromShortcut() }
+        menus?.setShortcutAvailable(registered)
+        if CommandLine.arguments.contains("--report-shortcut") {
+            FileHandle.standardOutput.write(Data("shortcutRegistered=\(registered)\n".utf8))
+        }
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        HistoryShortcut.stop()
     }
 }

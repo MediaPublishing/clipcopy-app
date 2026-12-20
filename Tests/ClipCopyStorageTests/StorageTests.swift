@@ -11,6 +11,38 @@ import ClipCopyStorage
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir.appendingPathComponent(name)
     }
+    func testEncryptedFolders() throws {
+        let url = try temporaryURL(), key = SymmetricKey(size: .bits256)
+        let clip = ClipEntry(text: "Folder test")
+        var history = History(entries: [clip])
+        expectTrue(history.toggleFavorite(id: clip.id))
+        expectTrue(history.saveFolder(name: "First"))
+        expectFalse(history.saveFolder(name: " first "))
+        expectTrue(history.saveFolder(name: "Empty"))
+        let folder = history.folders[0].id
+        expectTrue(history.moveFavorite(clip.id, to: folder))
+        expectTrue(history.saveFolder(id: folder, name: "PRIVATE-FOLDER-FIXTURE"))
+        expectFalse(history.ingest(ClipEntry(text: clip.text)))
+        do {
+            let store = try EncryptedStore(url: url, key: key)
+            try store.save(ArchiveState(entries: history.entries, settings: history.settings))
+        }
+        let saved = try EncryptedStore(url: url, key: key).load()
+        for file in try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil) {
+            let bytes = try Data(contentsOf: file)
+            expectNil(bytes.range(of: Data("PRIVATE-FOLDER-FIXTURE".utf8)))
+        }
+        var loaded = History(entries: saved.entries, settings: saved.settings)
+        expectEqual(loaded.folders.count, 2)
+        expectEqual(loaded.entries.first?.folderID, folder)
+        expectTrue(loaded.removeFolder(folder))
+        expectTrue(loaded.entries[0].isFavorite)
+        expectNil(loaded.entries[0].folderID)
+        expectFalse(loaded.moveFavorite(clip.id, to: folder))
+        expectTrue(loaded.moveFavorite(clip.id, to: loaded.folders[0].id))
+        expectTrue(loaded.toggleFavorite(id: clip.id))
+        expectNil(loaded.entries[0].folderID)
+    }
     func testLimitOnlyEvictsRegularClips() throws {
         let limit = ClipSettings(storeLimit: 1, displayLimit: 1)
         let a = ClipEntry(text: "A"), b = ClipEntry(text: "B")

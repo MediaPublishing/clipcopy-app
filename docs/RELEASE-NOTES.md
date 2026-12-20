@@ -1,11 +1,11 @@
-# ClipCopy 0.1.5 beta
+# ClipCopy 0.1.6 beta
 
-Press Control + Option + Command + V to open search from any app. If the shortcut is taken, Option-click the paperclip. Press Return to copy, then Command + V to paste.
+Open Preferences → Organize. Click the shortcut button for Search or Favorites, then press a combination with Control, Option or Command. Esc cancels. Search defaults to ⌃⌥⌘V. Favorites starts without a shortcut. Clear disables a shortcut.
 
-The automatic limit now applies only to regular clips. Favorites stay encrypted and survive limit reductions. Removing a star returns the clip to the front of regular history and may displace the oldest regular clip. Clear Clippings still removes favorites.
+Type a folder name and click Add. Use the menu next to a starred clip to assign it to a folder. Deleting a folder leaves its clips starred. Clear Clippings removes all clips, including favorites.
 
-Quit ClipCopy and replace the app. Downgrading to an older version can trim favorites.
+Folder names and assignments are encrypted with your history. Older versions may discard folder information when saving. Quit ClipCopy and replace the app.
 
 Apple Silicon, macOS 15.4 or later. Developer ID signed and notarized by Apple.
 
-SHA-256 for ClipCopy-0.1.5-arm64.zip is `c539ac22738bcc8a0d0a7dd222dfd97018c7f70c1735a8528232660e9eabd8dc`.
+SHA-256 for ClipCopy-0.1.6-arm64.zip is `78d2b7b0aeed740fc20f975c81ba970101c2c8ade5b514d7bbb405e75c778451`.

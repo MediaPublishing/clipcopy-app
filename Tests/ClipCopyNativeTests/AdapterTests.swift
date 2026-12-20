@@ -11,11 +11,24 @@ import ClipCopyNative
         let model = ClipModel.demo()
         let menu = MenuBarController(model: model)
         menu.start()
-        menu.setShortcutAvailable(false)
+        model.unavailable.insert(.search)
+        menu.updateShortcutTip()
+        model.unavailable.remove(.search)
         expectTrue(menu.statusButton?.toolTip?.contains("unavailable") == true)
         // Leave the installed app's V binding untouched.
-        expectTrue(HistoryShortcut.start(keyCode: UInt32(kVK_F19)) { menu.openFromShortcut() })
+        func binding(_ code: Int) -> KeyBinding {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control,.option,.command],
+                                         timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                                         isARepeat: false, keyCode: UInt16(code))!
+            return KeyBinding(event: event)!
+        }
+        expectTrue(HistoryShortcut.install { menu.openFromShortcut(favoritesOnly: $0 == .favorites) })
         defer { HistoryShortcut.stop() }
+        model.replaceShortcut = { HistoryShortcut.replace($0, with: $1) }
+        expectTrue(HistoryShortcut.replace(.search, with: binding(kVK_F19)))
+        expectTrue(HistoryShortcut.replace(.favorites, with: binding(kVK_F18)))
+        expectFalse(HistoryShortcut.replace(.search, with: binding(kVK_F18)))
+        expectTrue(HistoryShortcut.replace(.search, with: binding(kVK_F17)))
         func send(_ number: UInt32) -> OSStatus {
             var event: EventRef?
             guard CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
@@ -39,6 +52,13 @@ import ClipCopyNative
         expectEqual(model.query, "Grusse")
         panel.activateSelection()
         expectEqual(model.testBuffer, "Grüße aus dem Testlabor\nZweite Zeile")
+        model.toggleFavorite(id: model.history.entries[0].id)
+        expectEqual(send(2), noErr)
+        expectTrue(visiblePanel()?.favoritesOnly == true)
+        expectEqual(visiblePanel()?.table.numberOfRows, 2)
+        expectEqual(send(1), noErr)
+        expectFalse(visiblePanel()!.favoritesOnly)
+        expectTrue(HistoryShortcut.replace(.favorites, with: nil))
         model.protect()
         expectEqual(send(1), noErr)
         expectNil(visiblePanel())

@@ -8,6 +8,7 @@ public struct ClipEntry: Codable, Equatable, Identifiable, Sendable {
     public var createdAt: Date
     public var lastCapturedAt: Date
     // Missing in pre-0.1.4 encrypted records.
+    public fileprivate(set) var folderID: UUID?
     fileprivate var favorite: Bool?
     public var isFavorite: Bool { favorite == true }
 
@@ -20,7 +21,13 @@ public struct ClipEntry: Codable, Equatable, Identifiable, Sendable {
 
 public enum SettingsError: Error { case invalidLimit }
 
+public struct FavoriteFolder: Codable, Equatable, Hashable, Sendable {
+    public let id: UUID
+    public var name: String
+}
+
 public struct ClipSettings: Codable, Equatable, Sendable {
+    public var folders: [FavoriteFolder]?
     public var storeLimit: Int
     public var displayLimit: Int
     public var excludedBundleIDs: [String]
@@ -83,11 +90,40 @@ public struct History: Sendable {
         if entries[index].isFavorite {
             var restored = entries.remove(at: index)
             restored.favorite = nil
+            restored.folderID = nil
             entries.insert(restored, at: 0)
             trimHistory()
         } else {
             entries[index].favorite = true
         }
+        return true
+    }
+
+    public var folders: [FavoriteFolder] { settings.folders ?? [] }
+    public mutating func saveFolder(id: UUID? = nil, name: String) -> Bool {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title.count <= 48, title.rangeOfCharacter(from: .controlCharacters) == nil,
+              !folders.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(title) == .orderedSame }) else { return false }
+        var updated = folders
+        if let id {
+            guard let index = updated.firstIndex(where: { $0.id == id }) else { return false }
+            updated[index].name = title
+        } else {
+            updated.append(FavoriteFolder(id: UUID(), name: title))
+        }
+        settings.folders = updated
+        return true
+    }
+    public mutating func moveFavorite(_ id: UUID, to folder: UUID?) -> Bool {
+        guard folder == nil || folders.contains(where: { $0.id == folder }),
+              let index = entries.firstIndex(where: { $0.id == id && $0.isFavorite }) else { return false }
+        entries[index].folderID = folder
+        return true
+    }
+    public mutating func removeFolder(_ id: UUID) -> Bool {
+        guard folders.contains(where: { $0.id == id }) else { return false }
+        settings.folders = folders.filter { $0.id != id }
+        for index in entries.indices where entries[index].folderID == id { entries[index].folderID = nil }
         return true
     }
 

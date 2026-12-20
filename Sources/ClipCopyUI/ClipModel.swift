@@ -105,9 +105,29 @@ import ClipCopyCore
         if !isDemo && commit?(next) != true { return }
         history = next; selectedID = nil; testBuffer = ""; testResult = ""; message = "Eigener Verlauf geleert."
     }
+    @Published package var shortcuts = ShortcutSettings()
+    package var unavailable = Set<ShortcutAction>()
+    package var replaceShortcut: ((ShortcutAction, KeyBinding?) -> Bool)?
+    package var shortcutInput: ((KeyBinding) -> Void)?
+    package func changeShortcut(_ action: ShortcutAction, to key: KeyBinding?) -> Bool {
+        guard !locked, key == nil || shortcuts[action.other] != key,
+              isDemo || replaceShortcut?(action, key) == true else { return false }
+        unavailable.remove(action)
+        shortcuts[action] = key
+        return true
+    }
+    package func editFolders(_ change: (inout History) -> Bool) -> Bool {
+        guard !locked else { return false }
+        var next = history
+        guard change(&next), isDemo || commit?(next) == true else { return false }
+        history = next
+        return true
+    }
     public func protect() {
         locked = true; paused = true; query = ""; selectedID = nil
-        history = History(settings: history.settings)
+        var protectedSettings = history.settings
+        protectedSettings.folders = nil
+        history = History(settings: protectedSettings)
         testBuffer = ""; testResult = ""; message = "Verlauf gesperrt."
     }
 }

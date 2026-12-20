@@ -103,7 +103,7 @@ public struct SettingsView: NSViewRepresentable {
 
 @MainActor public final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
     private let model: ClipModel
-    private let panes = ["General", "Clips Management", "Ignored Apps", "About"]
+    private let panes = ["General", "Organize", "Clips Management", "Ignored Apps", "About"]
     public init(model: ClipModel) {
         self.model = model
         let window = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 420,height: 230), styleMask: [.titled,.closable], backing: .buffered, defer: false)
@@ -122,7 +122,7 @@ public struct SettingsView: NSViewRepresentable {
     public func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarAllowedItemIdentifiers(toolbar) }
     public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         let item = NSToolbarItem(itemIdentifier: id); item.label = id.rawValue
-        let symbols = ["gearshape","list.clipboard","eye.slash","info.circle"]
+        let symbols = ["gearshape","folder","list.clipboard","eye.slash","info.circle"]
         item.image = NSImage(systemSymbolName: symbols[panes.firstIndex(of: id.rawValue) ?? 0], accessibilityDescription: id.rawValue)
         item.target = self; item.action = #selector(changePane); return item
     }
@@ -131,6 +131,7 @@ public struct SettingsView: NSViewRepresentable {
         guard let window else { return }
         let view: NSView
         switch name {
+        case "Organize": view = OrganizeView(model: model)
         case "Clips Management": view = ClippingsPreferencesView(model: model)
         case "Ignored Apps": view = ExceptionsPreferencesView(model: model)
         case "About":

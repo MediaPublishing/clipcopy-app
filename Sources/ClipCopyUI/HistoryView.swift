@@ -21,10 +21,11 @@ public struct HistoryView: NSViewRepresentable {
     private var dayChange: AnyCancellable?
     private var observation: AnyCancellable?
     private enum Section: Hashable {
-        case favorites, day(Date)
+        case favorites, folder(FavoriteFolder), day(Date)
         var title: String {
             switch self {
             case .favorites: return "Favorites"
+            case .folder(let folder): return "▣  " + folder.name
             case .day(let date):
                 let label = date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).year())
                 if Calendar.current.isDateInToday(date) { return "Today · " + label }
@@ -38,6 +39,9 @@ public struct HistoryView: NSViewRepresentable {
         case clip(Int)
     }
     private var beforeSearch: (selection: UUID?, origin: NSPoint)?
+    package var favoritesOnly = false {
+        didSet { searchField.placeholderString = favoritesOnly ? "Search favorites" : "Search all clippings" }
+    }
     private var collapsed = Set<Section>()
     private var rows: [Row] = []
     private var entries: [ClipEntry] = []
@@ -53,19 +57,24 @@ public struct HistoryView: NSViewRepresentable {
         clipRows.removeAll()
         guard !model.locked else { collapsed.removeAll(); beforeSearch = nil; return }
         if !model.query.isEmpty {
-            for entry in model.visible { appendClip(entry) }
+            for entry in model.visible where !favoritesOnly || entry.isFavorite { appendClip(entry) }
             return
         }
         let calendar = Calendar.current
-        let groups = Dictionary(grouping: model.history.entries) { entry -> Section in
-            entry.isFavorite ? .favorites : .day(calendar.startOfDay(for: entry.lastCapturedAt))
+        let folders = model.history.folders
+        let byID = Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let candidates = favoritesOnly ? model.history.entries.filter { $0.isFavorite } : model.history.entries
+        let groups = Dictionary(grouping: candidates) { entry -> Section in
+            if !entry.isFavorite { return .day(calendar.startOfDay(for: entry.lastCapturedAt)) }
+            if let id = entry.folderID, let folder = byID[id] { return .folder(folder) }
+            return .favorites
         }
-        collapsed.formIntersection(groups.keys)
+        if !favoritesOnly { collapsed.formIntersection(groups.keys) }
         let days = groups.keys.compactMap { key -> Date? in
             if case let .day(day) = key { return day }
             return nil
         }.sorted(by: >)
-        for group in [Section.favorites] + days.map(Section.day) {
+        for group in [Section.favorites] + folders.map(Section.folder) + days.map(Section.day) {
             guard let items = groups[group] else { continue }
             rows.append(.header(group, items.count))
             if !collapsed.contains(group) { for entry in items { appendClip(entry) } }

@@ -39,6 +39,7 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         core.testCapturePolicyRejectsPausedLockedOrWrongCount()
         core.testRichTextWithExplicitPlainRepresentationIsAccepted()
         let storage = StorageTests()
+        try storage.testEncryptedFolders()
         try storage.testLimitOnlyEvictsRegularClips()
         try storage.testFavoriteReopensAndSurvivesRecapture()
         try storage.testEncryptedArchiveReopensExactlyWithoutTTL()
@@ -58,12 +59,13 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
         let ui = OriginalUITests()
         ui.testNativeMenuCopiesThroughItsActionAndKeepsOriginalOrder()
         ui.testDayGroupsFavoritesAndVisibleShortcuts()
+        try ui.testOrganize()
         ui.testStarMouseActionInWindow()
         ui.testNativeSearchReturnAndGeometry()
         ui.testOptionClickSearchesBeyondMenuLimitAndCopiesLastCapture()
         ui.testNativeMenuEmptyAndTruncation()
         ui.testDeleteUsesDisplayedIdentityDuringNewCapture()
         ui.testPreferencesLoadAndDeleteKeepBackendSafety()
-        print("{\"passedTests\":32,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
+        print("{\"passedTests\":34,\"fixtures\":\"synthetic-only\",\"realClipboardRead\":false}")
     }
 }

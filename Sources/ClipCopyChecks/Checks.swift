@@ -31,6 +31,45 @@ import ClipCopyNative
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let model = ClipModel.demo()
+        if CommandLine.arguments.contains("--verify-recorder") {
+            let previous = NSWorkspace.shared.frontmostApplication
+            defer { previous?.activate(options: []) }
+            let preferences = PreferencesWindowController(model: model)
+            preferences.selectPane("Organize")
+            DispatchQueue.main.async {
+                preferences.show()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    let window = preferences.window!
+                    defer { window.close() }
+                    let view = window.contentView as! OrganizeView
+                    let recorder = view.subviews.compactMap { $0 as? NSButton }.first { $0.title == "Set shortcut…" }!
+                    precondition(window.isKeyWindow, "Recorder test needs a focused window")
+                    recorder.performClick(nil)
+                    precondition(model.shortcutInput != nil, "Recorder must arm")
+                    @MainActor func send(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags) {
+                        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                    context: nil, characters: "f", charactersIgnoringModifiers: "f",
+                                                    isARepeat: false, keyCode: code)!
+                        app.sendEvent(event)
+                    }
+                    send(3, [])
+                    precondition(model.shortcutInput != nil)
+                    send(3, [.control, .option])
+                    precondition(model.shortcuts[.favorites]?.keyCode == 3)
+                    precondition(model.shortcuts[.search] == .standard)
+                    recorder.performClick(nil)
+                    send(53, [])
+                    precondition(model.shortcutInput == nil && model.shortcuts[.favorites]?.keyCode == 3)
+                    print("Recorder passed: unmodified input rejected, shortcut set and Escape preserved it.")
+                    app.stop(nil)
+                    app.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
+                                                     timestamp: 0, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: true)
+                }
+            }
+            app.run()
+            return
+        }
         model.query = "Grusse"
         precondition(model.visible.count == 1)
         model.selectedID = model.visible.first?.id
@@ -55,6 +94,13 @@ import ClipCopyNative
             for theme in ["light","dark"] {
                 let preview = ClipModel.demo()
                 preview.toggleFavorite(id: preview.history.entries[0].id)
+                let link = preview.history.entries[1].id
+                preview.toggleFavorite(id: link)
+                _ = preview.editFolders { $0.saveFolder(name: "Links") && $0.saveFolder(name: "Prompts") }
+                let links = preview.history.folders[0].id
+                _ = preview.editFolders { $0.moveFavorite(link, to: links) }
+                let organizer = OrganizeView(model: preview)
+                try render(organizer, dark: theme == "dark", to: directory.appendingPathComponent("organize-\(theme).png"))
                 preview.history.ingest(ClipEntry(text: "Review notes", createdAt: Date().addingTimeInterval(-86400)))
                 preview.selectedID = nil
                 let history = HistoryPanelView(model: preview)

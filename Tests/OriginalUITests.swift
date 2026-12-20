@@ -132,6 +132,61 @@ import ClipCopyCore
         expectFalse(live.toggleFavorite(id: today.id))
         expectFalse(live.history.entries[0].isFavorite)
     }
+    func testOrganize() throws {
+        let model = ClipModel.demo()
+        model.toggleFavorite(id: model.history.entries[1].id)
+        let settings = PreferencesWindowController(model: model)
+        settings.selectPane("Organize")
+        let view = settings.window!.contentView as! OrganizeView
+        let input = view.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
+        func press(_ title: String) {
+            let button = view.subviews.compactMap { $0 as? NSButton }.first { $0.title == title }!
+            button.performClick(nil)
+        }
+        input.stringValue = "Links"
+        press("Add")
+        let table = view.subviews.compactMap { $0 as? NSScrollView }.first!.documentView as! NSTableView
+        let picker = view.tableView(table, viewFor: table.tableColumns[1], row: 0) as! NSPopUpButton
+        picker.selectItem(at: 1)
+        expectTrue(NSApp.sendAction(picker.action!, to: picker.target, from: picker))
+        expectEqual(model.history.entries[1].folderID, model.history.folders[0].id)
+        input.stringValue = "Web"
+        press("Rename")
+        let panel = HistoryPanelView(model: model)
+        let header = panel.tableView(panel.table, viewFor: nil, row: 0) as! NSButton
+        expectTrue(header.title.contains("Web"))
+        header.performClick(nil)
+        panel.searchField.stringValue = "example"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        expectEqual(panel.table.numberOfRows, 1)
+        press("Delete")
+        expectTrue(model.history.folders.isEmpty)
+        expectTrue(model.history.entries[1].isFavorite)
+        expectNil(model.history.entries[1].folderID)
+        press("Set shortcut…")
+        expectTrue(model.shortcutInput != nil)
+        model.shortcutInput?(.standard)
+        expectNil(model.shortcuts[.favorites])
+        press("Set shortcut…")
+        press("Press keys…")
+        expectNil(model.shortcutInput)
+        press("Clear")
+        expectNil(model.shortcuts[.search])
+        expectTrue(model.changeShortcut(.favorites, to: .standard))
+        press("Restore default")
+        expectNil(model.shortcuts[.search])
+        let saved = try JSONEncoder().encode(model.shortcuts)
+        expectEqual(try JSONDecoder().decode(ShortcutSettings.self, from: saved), model.shortcuts)
+        expectTrue(model.changeShortcut(.favorites, to: nil))
+        press("Restore default")
+        expectEqual(model.shortcuts[.search], .standard)
+        input.stringValue = "Private"
+        press("Add")
+        model.protect()
+        expectTrue(model.history.folders.isEmpty)
+        expectEqual(table.numberOfRows, 0)
+        expectFalse(model.editFolders { $0.saveFolder(name: "Locked") })
+    }
     func testStarMouseActionInWindow() {
         let model = ClipModel.demo()
         let panel = HistoryPanelView(model: model)

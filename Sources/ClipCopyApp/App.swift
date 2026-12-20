@@ -79,8 +79,33 @@ import ServiceManagement
         guard let owner = Self.owner else { return }
         menus = MenuBarController(model: owner.model)
         menus?.start()
-        let registered = HistoryShortcut.start { [weak self] in self?.menus?.openFromShortcut() }
-        menus?.setShortcutAvailable(registered)
+        let model = owner.model
+        let defaults = UserDefaults.standard
+        let preference = "globalShortcuts.v1"
+        if let data = defaults.data(forKey: preference),
+           let saved = try? JSONDecoder().decode(ShortcutSettings.self, from: data) {
+            model.shortcuts = saved
+        }
+        let installed = HistoryShortcut.install { [weak self] target in
+            self?.menus?.openFromShortcut(favoritesOnly: target == .favorites)
+        }
+        for target in ShortcutAction.allCases where model.shortcuts[target] != nil {
+            if !installed || !HistoryShortcut.replace(target, with: model.shortcuts[target]) {
+                model.unavailable.insert(target)
+            }
+        }
+        model.replaceShortcut = { [weak self, weak model] target, binding in
+            guard let model else { return false }
+            var next = model.shortcuts
+            next[target] = binding
+            guard let data = try? JSONEncoder().encode(next),
+                  HistoryShortcut.replace(target, with: binding) else { return false }
+            defaults.set(data, forKey: preference)
+            DispatchQueue.main.async { [weak self] in self?.menus?.updateShortcutTip() }
+            return true
+        }
+        menus?.updateShortcutTip()
+        let registered = installed && model.shortcuts[.search] != nil && !model.unavailable.contains(.search)
         if CommandLine.arguments.contains("--report-shortcut") {
             FileHandle.standardOutput.write(Data("shortcutRegistered=\(registered)\n".utf8))
         }

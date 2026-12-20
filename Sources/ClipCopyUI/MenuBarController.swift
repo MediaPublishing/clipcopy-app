@@ -13,6 +13,7 @@ private final class HistoryWindow: NSPanel {
     private var panel: HistoryPanelView!
     private var preferences: PreferencesWindowController!
     private var localMonitor: Any?
+    private var layoutChange: AnyCancellable?
     private var observation: AnyCancellable?
     private let currentEvent: () -> NSEvent?
     package var statusButton: NSStatusBarButton? { statusItem?.button }
@@ -51,6 +52,8 @@ private final class HistoryWindow: NSPanel {
                self.panel.activateRow(number - 1) { return nil }
             return event
         }
+        layoutChange = NotificationCenter.default.publisher(for: NSTextInputContext.keyboardSelectionDidChangeNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateShortcutTip() }
         if showImmediately { showHistory() }
     }
     @objc private func statusClicked() {
@@ -60,21 +63,30 @@ private final class HistoryWindow: NSPanel {
             showMenu()
         }
     }
-    package func setShortcutAvailable(_ available: Bool) {
-        statusButton?.toolTip = available
-            ? "ClipCopy · ⌃⌥⌘V or Option-click (⌥) to search"
-            : "ClipCopy · ⌃⌥⌘V unavailable. Option-click (⌥) to search."
+    package func updateShortcutTip() {
+        var tips = ["ClipCopy", "⌥-click to search"]
+        for action in ShortcutAction.allCases {
+            if let binding = model.shortcuts[action] {
+                tips.append(action.title + " " + binding.label + (model.unavailable.contains(action) ? " unavailable" : ""))
+            }
+        }
+        statusButton?.toolTip = tips.joined(separator: " · ")
     }
-    package func openFromShortcut() {
+    package func openFromShortcut(favoritesOnly: Bool = false) {
         guard !model.locked, statusItem.menu == nil, NSApp.modalWindow == nil else { return }
-        if popup.isVisible {
+        if let input = model.shortcutInput {
+            if let key = model.shortcuts[favoritesOnly ? .favorites : .search] { input(key) }
+            return
+        }
+        if popup.isVisible && panel.favoritesOnly == favoritesOnly {
             popup.makeKeyAndOrderFront(nil)
             popup.makeFirstResponder(panel.searchField)
         } else {
-            showHistory()
+            showHistory(favoritesOnly: favoritesOnly)
         }
     }
-    public func showHistory() {
+    public func showHistory(favoritesOnly: Bool = false) {
+        panel.favoritesOnly = favoritesOnly
         if model.locked {
             model.retryOpen?()
             if model.locked { showFailure(); return }

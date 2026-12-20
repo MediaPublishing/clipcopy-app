@@ -7,6 +7,9 @@ public struct ClipEntry: Codable, Equatable, Identifiable, Sendable {
     public var sourceName: String?
     public var createdAt: Date
     public var lastCapturedAt: Date
+    // Missing in pre-0.1.4 encrypted records.
+    fileprivate var favorite: Bool?
+    public var isFavorite: Bool { favorite == true }
 
     public init(id: UUID = UUID(), text: String, sourceID: String? = nil, sourceName: String? = nil,
                 createdAt: Date = Date(), lastCapturedAt: Date? = nil) {
@@ -58,6 +61,12 @@ public struct History: Sendable {
         }
         entries.insert(entry, at: 0)
         entries = Array(entries.prefix(settings.storeLimit))
+        return true
+    }
+
+    public mutating func toggleFavorite(id: UUID) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
+        entries[index].favorite = entries[index].isFavorite ? nil : true
         return true
     }
 

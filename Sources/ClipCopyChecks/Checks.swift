@@ -53,8 +53,15 @@ import ClipCopyNative
             let directory = URL(fileURLWithPath: CommandLine.arguments[at+1], isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             for theme in ["light","dark"] {
-                let history = HistoryPanelView(model: model)
+                let preview = ClipModel.demo()
+                preview.toggleFavorite(id: preview.history.entries[0].id)
+                preview.history.ingest(ClipEntry(text: "Review notes", createdAt: Date().addingTimeInterval(-86400)))
+                preview.selectedID = nil
+                let history = HistoryPanelView(model: preview)
                 try render(history, dark: theme == "dark", to: directory.appendingPathComponent("clipcopy-popup-\(theme).png"))
+                let tall = HistoryPanelView(model: preview)
+                tall.setFrameSize(NSSize(width: 600, height: 460))
+                try render(tall, dark: theme == "dark", to: directory.appendingPathComponent("clipcopy-popup-tall-\(theme).png"))
                 let general = GeneralPreferencesView(model: model)
                 try render(general, dark: theme == "dark", to: directory.appendingPathComponent("clipcopy-general-\(theme).png"))
                 let preferences = PreferencesWindowController(model: model)

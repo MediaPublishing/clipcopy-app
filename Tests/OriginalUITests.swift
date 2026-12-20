@@ -76,6 +76,86 @@ import ClipCopyCore
         view.activateSelection()
         expectEqual(model.testBuffer, "")
     }
+    func testDayGroupsFavoritesAndVisibleShortcuts() {
+        let day = Calendar.current.startOfDay(for: Date())
+        let today = ClipEntry(text: "Alpha", createdAt: day)
+        let yesterday = ClipEntry(text: "Beta", createdAt: day.addingTimeInterval(-1))
+        let model = ClipModel(isDemo: true, history: History(entries: [today, yesterday],
+                                                            settings: ClipSettings(displayLimit: 1)))
+        let panel = HistoryPanelView(model: model)
+        func button(_ row: Int) -> NSButton {
+            let view = panel.tableView(panel.table, viewFor: panel.table.tableColumns.first, row: row)!
+            return (view as? NSButton) ?? view.subviews.compactMap { $0 as? NSButton }.first!
+        }
+        expectEqual(panel.table.numberOfRows, 4)
+        expectTrue(button(0).title.contains("Today"))
+        expectTrue(button(2).title.contains("Yesterday"))
+        model.selectedID = yesterday.id
+        for query in ["Alpha", ""] {
+            panel.searchField.stringValue = query
+            panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        }
+        expectEqual(model.selectedID, yesterday.id)
+        model.selectedID = today.id
+        panel.reload()
+        button(0).performClick(nil)
+        expectEqual(panel.table.numberOfRows, 3)
+        expectNil(model.selectedID)
+        expectTrue(panel.control(panel.searchField, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:))))
+        expectEqual(model.selectedID, yesterday.id)
+        for query in ["Alpha", ""] {
+            panel.searchField.stringValue = query
+            panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            expectEqual(model.selectedID, query.isEmpty ? yesterday.id : today.id)
+        }
+        expectEqual(panel.table.numberOfRows, 3)
+        button(2).performClick(nil)
+        expectEqual(model.testBuffer, "")
+        expectTrue(button(0).title.contains("Favorites"))
+        expectEqual(panel.table.numberOfRows, 3)
+        expectTrue(model.history.entry(id: yesterday.id)?.isFavorite == true)
+        expectEqual(model.visible.map { $0.id }, [today.id])
+        expectFalse(panel.activateRow(1))
+        expectTrue(panel.activateRow(0))
+        expectEqual(model.testBuffer, "Beta")
+        button(1).performClick(nil)
+        expectFalse(model.history.entry(id: yesterday.id)!.isFavorite)
+        button(1).performClick(nil)
+        expectEqual(panel.table.numberOfRows, 2)
+        model.testBuffer = ""
+        panel.activateSelection()
+        expectEqual(model.testBuffer, "")
+        model.protect()
+        expectFalse(model.toggleFavorite(id: today.id))
+        let live = ClipModel(isDemo: false, history: History(entries: [today]))
+        live.commit = { _ in false }
+        expectFalse(live.toggleFavorite(id: today.id))
+        expectFalse(live.history.entries[0].isFavorite)
+    }
+    func testStarMouseActionInWindow() {
+        let model = ClipModel.demo()
+        let panel = HistoryPanelView(model: model)
+        let window = NSPanel(contentRect: panel.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = panel
+        window.orderFront(nil)
+        defer { window.close() }
+        window.displayIfNeeded()
+        panel.layoutSubtreeIfNeeded()
+        let row = panel.table.view(atColumn: 0, row: 1, makeIfNecessary: true)!
+        let button = row.subviews.compactMap { $0 as? NSButton }.first!
+        let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        func mouse(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        expectTrue(panel.hitTest(point) === button)
+        window.sendEvent(mouse(.leftMouseDown))
+        window.sendEvent(mouse(.leftMouseUp))
+        expectTrue(model.history.entries[0].isFavorite)
+        expectEqual(model.testBuffer, "")
+        expectTrue(window.isVisible)
+    }
     func testNativeMenuEmptyAndTruncation() {
         let model = ClipModel.demo(); model.clearHistory()
         let menu = MenuBarController(model: model).makeHistoryMenu()
